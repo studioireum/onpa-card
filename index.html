@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#18262f">
+  <meta name="robots" content="noindex,nofollow,nosnippet">
+  <title>명함 생성기 · 1분 디지털 명함</title>
+  <meta name="application-name" content="명함 생성기">
+  <link rel="stylesheet" href="builder.css">
+</head>
+<body>
+
+<!-- ══════════ App bar ══════════ -->
+<header class="appbar">
+  <div class="appbar-in">
+    <div class="brandline">
+      <span class="mark" aria-hidden="true">🪪</span>
+      <strong>명함 생성기</strong>
+      <small>온파 · 공간 · 일반 3가지 테마</small>
+    </div>
+    <span class="appbar-tip">붙여넣기 → 테마 → 1분 완성</span>
+  </div>
+</header>
+
+<!-- ══════════ Tabs ══════════ -->
+<nav class="tabs" aria-label="화면 전환">
+  <div class="tabs-in" role="tablist">
+    <button type="button" class="tab" role="tab" id="tab-vault" data-tab="vault" aria-selected="true" aria-controls="view-vault">명함 보관함 <span class="tab-count" id="tab-count">0</span></button>
+    <button type="button" class="tab tab-new" role="tab" id="tab-form" data-tab="form" aria-selected="false" aria-controls="view-form">+ 새 명함 만들기</button>
+    <button type="button" class="tab" role="tab" id="tab-preview" data-tab="preview" aria-selected="false" aria-controls="view-preview">미리보기</button>
+  </div>
+</nav>
+
+<!-- ══════════ 1. 명함 보관함 ══════════ -->
+<main id="view-vault" class="view" role="tabpanel" aria-labelledby="tab-vault">
+  <div class="view-in">
+    <div class="view-head">
+      <div>
+        <h2>명함 보관함</h2>
+        <p>명함을 누르면 바로 열립니다. 수정·복제·링크 공유·HTML 저장도 여기서 한 번에.</p>
+      </div>
+      <button type="button" class="btn primary" id="vault-new">+ 새 명함 만들기</button>
+    </div>
+    <div id="vault-list" class="vault-grid"></div>
+    <div id="vault-empty" class="vault-empty" hidden>
+      <strong>아직 등록된 명함이 없습니다</strong>
+      [+ 새 명함 만들기]를 눌러 첫 명함을 만들어 보세요.
+    </div>
+  </div>
+</main>
+
+<!-- ══════════ 2. 새 명함 만들기 / 수정 ══════════ -->
+<main id="view-form" class="view" role="tabpanel" aria-labelledby="tab-form" hidden>
+  <div class="view-in form-in">
+    <div class="view-head">
+      <div>
+        <h2 id="form-title">새 명함 만들기</h2>
+        <p id="form-sub">붙여넣기로 자동 채우고, 테마를 고른 뒤 5단계만 채우면 끝납니다.</p>
+      </div>
+      <button type="button" class="btn ghost" id="form-cancel-top">취소</button>
+    </div>
+
+    <!-- ① 스마트 자동 채우기 -->
+    <section class="panel" aria-labelledby="auto-title">
+      <div class="panel-head">
+        <span class="step-tag" aria-hidden="true">①</span>
+        <h3 id="auto-title">스마트 자동 채우기</h3>
+        <span class="opt">노션 없는 분도 OK · 명함·프로필 텍스트를 붙여넣으세요</span>
+      </div>
+      <p class="hint">종이 명함의 글자, 카카오톡 프로필, 소개글을 그대로 붙여넣고 <b>[자동 채우기]</b>를 누르면 이름·영문명·직함·소속·전화번호·이메일·웹사이트를 찾아 입력칸에 채워 드립니다.</p>
+      <textarea id="auto-text" class="auto-text" rows="4" aria-label="자동 채우기용 텍스트" placeholder="예)
+스튜디오 이름
+홍길동 대표 / 공간 디렉터
+010-1234-5678 · hong@example.com
+www.example.com"></textarea>
+      <div class="row wrap gap8">
+        <button type="button" class="btn primary" id="auto-fill-btn">자동 채우기</button>
+        <button type="button" class="btn ghost" id="auto-clear-btn">지우기</button>
+        <label class="btn file-btn">종이 명함 사진 첨부(참고용)
+          <input type="file" id="paper-photo-input" accept="image/*" hidden>
+        </label>
+      </div>
+      <div id="paper-preview" class="paper-preview" hidden>
+        <img id="paper-preview-img" alt="첨부한 종이 명함 사진 미리보기">
+        <div>
+          <strong>종이 명함 사진 첨부됨</strong>
+          <p>사진은 참고용으로만 표시됩니다. 사진 속 글자는 자동 인식되지 않으니, 명함에 적힌 글자를 위 칸에 붙여넣고 [자동 채우기]를 눌러 주세요.</p>
+          <button type="button" class="link-btn" id="paper-remove">사진 빼기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 테마 고르기 -->
+    <section class="panel" aria-labelledby="theme-title">
+      <div class="panel-head">
+        <span class="step-tag" aria-hidden="true">②</span>
+        <h3 id="theme-title">테마 고르기</h3>
+        <span class="opt">여백·글자 크기·비율은 3개 모두 동일합니다</span>
+      </div>
+      <div class="theme-picker" role="radiogroup" aria-labelledby="theme-title">
+        <button type="button" class="theme-card" data-theme="1" role="radio" aria-checked="true">
+          <span class="theme-cover" style="background-image:url('images/cover-onpa.png')"></span>
+          <span class="theme-meta"><strong>1번 · 온파</strong><em>기자·미디어용</em><small>블루 웨이브 커버</small></span>
+          <span class="theme-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="theme-card" data-theme="4" role="radio" aria-checked="false">
+          <span class="theme-cover" style="background-image:url('images/cover-space.png')"></span>
+          <span class="theme-meta"><strong>4번 · 공간</strong><em>공간브랜딩·포트폴리오</em><small>다크 골드 헤더</small></span>
+          <span class="theme-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="theme-card" data-theme="5" role="radio" aria-checked="false">
+          <span class="theme-cover" style="background-image:url('images/cover-highend.png')"></span>
+          <span class="theme-meta"><strong>5번 · 일반</strong><em>일반 비즈니스용</em><small>딥그린 웨이브 커버</small></span>
+          <span class="theme-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="steps-label"><span aria-hidden="true">③</span> 핵심 정보 5단계 <small>5단계만 채우면 명함이 완성됩니다</small></div>
+
+    <!-- step 1 -->
+    <section class="panel step" id="step-1" aria-labelledby="step1-title">
+      <div class="panel-head"><span class="step-num">1</span><h3 id="step1-title">프로필 사진</h3><span class="opt">업로드 시 400×533으로 자동 리사이즈·압축</span></div>
+      <div class="photo-row">
+        <div class="photo-preview" id="photo-preview" aria-hidden="true"></div>
+        <div class="photo-actions">
+          <div class="row wrap gap8">
+            <label class="btn primary file-btn">사진 선택·교체
+              <input type="file" id="profile-input" accept="image/*" hidden>
+            </label>
+            <button type="button" class="btn ghost" id="photo-remove">사진 빼기</button>
+          </div>
+          <p class="hint">세로형 인물 사진을 권장합니다. 업로드하면 자동으로 400×533 크기로 잘라 압축해 저장하므로 용량 걱정이 없습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- step 2 -->
+    <section class="panel step" id="step-2" aria-labelledby="step2-title">
+      <div class="panel-head"><span class="step-num">2</span><h3 id="step2-title">기본 정보</h3><span class="opt">* 이름은 필수</span></div>
+      <div class="grid2">
+        <label class="field"><span>이름 *</span><input id="f-name" type="text" autocomplete="name" placeholder="예: 홍길동"></label>
+        <label class="field"><span>영문명</span><input id="f-name-en" type="text" placeholder="예: HONG GILDONG"></label>
+        <label class="field"><span>직함 1 (첫째 줄)</span><input id="f-title1" type="text" placeholder="예: 스튜디오 이름 대표"></label>
+        <label class="field"><span>직함 2 (둘째 줄, 선택)</span><input id="f-title2" type="text" placeholder="예: 공간 디렉터"></label>
+        <label class="field"><span>소속·부제</span><input id="f-org" type="text" placeholder="예: ○○미디어 발행인"></label>
+        <label class="field"><span>상단 작은 글씨 (선택)</span><input id="f-brandsub" type="text" placeholder="비우면 소속·부제가 표시됩니다"></label>
+        <label class="field col2"><span>한 줄 소개</span><textarea id="f-intro" rows="2" placeholder="예: 브랜드 전략과 디지털 경험을 연결해 새로운 가치를 설계합니다."></textarea></label>
+      </div>
+    </section>
+
+    <!-- step 3 -->
+    <section class="panel step" id="step-3" aria-labelledby="step3-title">
+      <div class="panel-head"><span class="step-num">3</span><h3 id="step3-title">연락처</h3><span class="opt">입력한 항목만 명함에 버튼으로 표시됩니다</span></div>
+      <div class="grid2">
+        <label class="field"><span>전화번호</span><input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="예: 010-1234-5678"></label>
+        <label class="field"><span>이메일</span><input id="f-email" type="email" inputmode="email" autocomplete="email" placeholder="예: name@example.com"></label>
+        <label class="field"><span>카톡 ID·오픈채팅</span><input id="f-kakao" type="text" placeholder="카톡 ID 또는 https://open.kakao.com/... 주소"></label>
+        <label class="field"><span>웹사이트</span><input id="f-website" type="text" inputmode="url" placeholder="예: example.com"></label>
+      </div>
+    </section>
+
+    <!-- step 4 -->
+    <section class="panel step" id="step-4" aria-labelledby="step4-title">
+      <div class="panel-head"><span class="step-num">4</span><h3 id="step4-title">3단 지표 &amp; 협업·서비스 분야</h3><span class="opt">숫자 + 설명 3칸, 분야는 체크로 쏙쏙</span></div>
+      <div class="metric-row"><input id="m1v" type="text" aria-label="지표 1 숫자" placeholder="숫자·키워드 (예: 10년)"><input id="m1l" type="text" aria-label="지표 1 설명" placeholder="설명 (예: 업계 경력)"></div>
+      <div class="metric-row"><input id="m2v" type="text" aria-label="지표 2 숫자" placeholder="숫자·키워드 (예: 2020년)"><input id="m2l" type="text" aria-label="지표 2 설명" placeholder="설명 (예: 스튜디오 운영)"></div>
+      <div class="metric-row"><input id="m3v" type="text" aria-label="지표 3 숫자" placeholder="숫자·키워드 (예: 1위)"><input id="m3l" type="text" aria-label="지표 3 설명" placeholder="설명 (예: 자격·학위)"></div>
+
+      <p class="hint" style="margin-top:14px"><b>협업 · 서비스 분야</b> — 자주 쓰는 분야를 눌러 추가하고, 아래에서 직접 입력·수정할 수 있습니다.</p>
+      <div class="chip-wrap" id="service-chips" role="group" aria-label="서비스 분야 빠른 선택"></div>
+      <div class="add-row">
+        <input id="svc-new-title" type="text" aria-label="직접 입력: 분야 이름" placeholder="직접 입력: 분야 이름">
+        <input id="svc-new-desc" type="text" aria-label="직접 입력: 한 줄 설명" placeholder="한 줄 설명 (선택)">
+        <button type="button" class="btn" id="svc-add">추가</button>
+      </div>
+      <div id="service-list" class="svc-list"></div>
+    </section>
+
+    <!-- step 5 -->
+    <section class="panel step" id="step-5" aria-labelledby="step5-title">
+      <div class="panel-head"><span class="step-num">5</span><h3 id="step5-title">대표작 &amp; 핵심 경력 · 학력 · 자격</h3></div>
+      <p class="hint" style="margin-bottom:8px"><b>대표작</b> — 이미지와 제목을 넣어 최대 6개까지 추가할 수 있습니다. (선택)</p>
+      <div class="works-edit" id="works-list"></div>
+      <div class="work-add-row">
+        <button type="button" class="btn" id="work-add">+ 대표작 추가</button>
+        <span class="work-count" id="work-count">0 / 6</span>
+      </div>
+
+      <div class="grid2" style="margin-top:16px">
+        <label class="field col2"><span>경력 한 줄 소개 (선택)</span><textarea id="f-bio" rows="2" placeholder="예: 사람과 브랜드를 잇는 콘텐츠와 공간을 기획해 왔습니다."></textarea></label>
+        <label class="field"><span>학력 · 자격 <small style="font-weight:500;color:var(--muted)">한 줄에 하나씩 · 부제는 :: 뒤에</small></span><textarea id="f-edu" class="career-area" rows="5" placeholder="○○대학교 ○○대학원 :: ○○학 석사&#10;전공: ○○ | ○○"></textarea></label>
+        <label class="field"><span>주요 경력 · 위촉 <small style="font-weight:500;color:var(--muted)">한 줄에 하나씩 · 부제는 :: 뒤에</small></span><textarea id="f-career" class="career-area" rows="5" placeholder="○○ 대표 :: 사업 총괄&#10;○○미디어 : 콘텐츠 기획·발행"></textarea></label>
+      </div>
+    </section>
+
+    <div class="form-savebar">
+      <button type="button" class="btn ghost" id="form-cancel">취소</button>
+      <button type="button" class="btn primary" id="form-save">저장하고 미리보기</button>
+    </div>
+  </div>
+</main>
+
+<!-- ══════════ 3. 미리보기 (뷰어) ══════════ -->
+<main id="view-preview" class="view view-preview" role="tabpanel" aria-labelledby="tab-preview" data-theme="1" hidden>
+  <div class="preview-head">
+    <div class="preview-title">
+      <strong id="pv-name">명함</strong>
+      <span class="theme-badge t1" id="pv-badge">1번 · 온파</span>
+      <span class="shared-tag" id="pv-shared-tag" hidden>공유받은 명함</span>
+    </div>
+    <div class="preview-tools">
+      <div class="theme-switch" role="group" aria-label="테마 전환 미리보기">
+        <button type="button" data-pv-theme="1" aria-pressed="true">1 온파</button>
+        <button type="button" data-pv-theme="4" aria-pressed="false">4 공간</button>
+        <button type="button" data-pv-theme="5" aria-pressed="false">5 일반</button>
+      </div>
+      <button type="button" class="btn small" id="pv-edit">수정</button>
+      <button type="button" class="btn small primary" id="pv-save-shared" hidden>보관함에 저장</button>
+    </div>
+  </div>
+  <div class="preview-frame">
+    <iframe id="card-frame" title="명함 미리보기" src="about:blank"></iframe>
+  </div>
+  <div class="giftbar">
+    <button type="button" class="gift-primary" id="gift-make">나도 1분 만에 명함 만들기</button>
+    <div class="gift-row">
+      <button type="button" id="gift-share">링크로 공유</button>
+      <button type="button" id="gift-vcard">연락처 저장(vCard)</button>
+      <a id="gift-contact" href="#contact">협업 문의</a>
+    </div>
+  </div>
+</main>
+
+<!-- ══════════ dialogs ══════════ -->
+<dialog id="dlg-share" aria-labelledby="dlg-share-title">
+  <div class="dlg-head">
+    <h2 id="dlg-share-title">명함 링크 공유</h2>
+    <button type="button" class="dlg-close" data-close aria-label="공유 창 닫기">×</button>
+  </div>
+  <div class="dlg-body">
+    <p id="share-desc"></p>
+    <div id="share-link-wrap">
+      <input id="share-url" readonly aria-label="명함 공유 링크" value="">
+      <div class="dlg-actions">
+        <button type="button" class="btn primary" id="share-copy">링크 복사</button>
+        <button type="button" class="btn" id="share-html">HTML 파일로 저장</button>
+      </div>
+    </div>
+    <div id="share-html-wrap" hidden>
+      <div class="dlg-actions">
+        <button type="button" class="btn primary" id="share-html-2">HTML 파일로 저장</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlg-confirm" aria-labelledby="dlg-confirm-title">
+  <div class="dlg-head">
+    <h2 id="dlg-confirm-title">명함 삭제</h2>
+    <button type="button" class="dlg-close" data-close aria-label="삭제 확인 창 닫기">×</button>
+  </div>
+  <div class="dlg-body">
+    <p id="confirm-text"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn" id="confirm-cancel">취소</button>
+      <button type="button" class="btn danger" id="confirm-ok">삭제</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="work-img-input" accept="image/*" hidden>
+
+<script src="card-templates.js"></script>
+<script src="inline-images.js"></script>
+<script src="inline-fonts.js"></script>
+<script src="builder.js"></script>
+</body>
+</html>
