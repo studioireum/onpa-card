@@ -24,7 +24,6 @@ const THEMES = {
 };
 const themeOf = (card) => THEMES[String((card && card.theme) || 1)] || THEMES[1];
 
-/* ───────────────────────── service presets ───────────────────────── */
 const SERVICE_PRESETS = [
   { t: '설계 · 견적 · 사업 타당성 분석, 관리 PM', d: '공간 기획과 실내건축 설계·감리, 사업 타당성 검토. 공공건축·공공디자인 자문, 대기업 컨세션 PM과 특급 건축기술인 역량 기반의 현장 중심 관리' },
   { t: '사업관리 · 기획', d: '브랜드·공간 프로젝트의 기획부터 실행까지, 사업 타당성 분석과 일정·협업 조율' },
@@ -51,7 +50,7 @@ function lsRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
 function loadCards() {
   cards = new Map(); cardOrder = [];
   const rawIds = lsGet(LS_IDS);
-  if (rawIds === null) return; /* 외부 공개용: 빈 보관함으로 시작 (개인 명함 자동 시드 안 함) */
+  if (rawIds === null) { return; } /* 공개 배포용: 빈 보관함으로 시작 (개인 명함 자동 시드 안 함) */
   try { const ids = JSON.parse(rawIds); if (Array.isArray(ids)) cardOrder = ids.filter((x) => typeof x === 'string'); } catch (e) { cardOrder = []; }
   cardOrder.forEach((id) => {
     const raw = lsGet(LS_PREFIX + id);
@@ -101,6 +100,7 @@ function normalizeCard(c) {
   c.note = String(c.note || '');
   c.vcardOrg = String(c.vcardOrg || '');
   c.vcardNote = String(c.vcardNote || '');
+  c.promoFooter = c.promoFooter !== false;
   return c;
 }
 
@@ -307,6 +307,8 @@ function cardBodyHtml(card, mode) {
       '</div></section>'
     : '';
 
+  const promoFooter = card.promoFooter !== false;
+
   const contactList =
     (phone ? '<a href="' + esc(tel) + '">' + ic('phone') + esc(phone) + '</a>' : '') +
     (email ? '<a href="#email" data-email="' + esc(email) + '">' + ic('mail') + esc(email) + '</a>' : '');
@@ -341,6 +343,7 @@ function cardBodyHtml(card, mode) {
         (contactList ? '<div class="contact-list" data-nosnippet>' + contactList + '</div>' : '') +
         '<div class="contact-bottom"><small>' + (brandSub ? esc(brandSub) + '<br>' : '') + esc(name) + '</small>' +
           '<button type="button" class="text-link" data-share>' + ic('share') + '링크로 공유</button></div>' +
+        (promoFooter ? '<p class="promo-foot" style="margin:16px 0 0;text-align:center;font-size:11px;line-height:1.5;letter-spacing:.01em;opacity:.62"><a href="https://card.onpamedia.com/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;text-underline-offset:3px">나도 1분 디지털 명함 만들기</a></p>' : '') +
       '</footer>' +
     '</main>' +
     '<nav class="' + stickyCls + '" aria-label="빠른 연락">' +
@@ -350,7 +353,7 @@ function cardBodyHtml(card, mode) {
     '</nav>' +
     '<div class="toast" id="toast" role="status" aria-live="polite"></div>' +
     '<dialog id="work-dialog" aria-labelledby="work-dialog-title"><div class="dialog-head"><h2 id="work-dialog-title">포트폴리오</h2><button type="button" class="close" aria-label="포트폴리오 닫기" data-close="work-dialog">×</button></div><img id="work-dialog-image" alt=""><p class="dialog-desc" id="work-dialog-desc"></p></dialog>' +
-    '<dialog id="share-dialog" aria-labelledby="share-title"><div class="dialog-head"><h2 id="share-title">명함 링크 공유</h2><button type="button" class="close" aria-label="공유 창 닫기" data-close="share-dialog">×</button></div><div class="share-body"><p id="share-text">아래 링크를 복사해 카카오톡이나 문자로 보내세요.</p><input id="share-url" aria-label="전자명함 링크" readonly value=""><button type="button" class="btn primary" id="copy-url">링크 복사</button></div></dialog>' +
+    '<dialog id="share-dialog" aria-labelledby="share-title"><div class="dialog-head"><h2 id="share-title">명함 링크 공유</h2><button type="button" class="close" aria-label="공유 창 닫기" data-close="share-dialog">×</button></div><div class="share-body"><p id="share-text">아래 링크를 복사해 카카오톡이나 문자로 보내세요.</p><input id="share-url" aria-label="전자명함 링크" readonly value=""><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px"><button type="button" class="btn primary" id="copy-url" style="margin-top:0;flex:1 1 120px">링크 복사</button><button type="button" class="btn" id="select-url" style="margin-top:0;flex:1 1 120px">주소 전체 선택</button></div></div></dialog>' +
     '<dialog id="email-dialog" aria-labelledby="email-title"><div class="dialog-head"><h2 id="email-title">이메일 주소</h2><button type="button" class="close" aria-label="이메일 창 닫기" data-close="email-dialog">×</button></div><div class="share-body"><p>아래 주소를 길게 눌러 복사한 뒤 메일 앱에서 보내 주세요.</p><input id="email-address" aria-label="이메일 주소" readonly value="' + esc(email) + '"><a class="btn primary" id="email-open" href="#email" data-email="' + esc(email) + '" hidden>메일 앱에서 열기</a></div></dialog>';
 }
 
@@ -420,35 +423,51 @@ function wonCardInit(CARD, MODE) {
     return Promise.resolve(legacyCopy(text));
   }
 
+  function showShareDialog(url, msg) {
+    var d = byId('share-dialog'), u = byId('share-url'), st = byId('share-text');
+    if (u) u.value = url || '';
+    if (st) st.textContent = msg;
+    openDialog(d);
+  }
+  function selectUrlInput() {
+    var u = byId('share-url'); if (!u || !u.value) return;
+    try { u.focus(); u.select(); u.setSelectionRange(0, u.value.length); } catch (e) {}
+    toast('주소가 선택되었습니다. 길게 눌러 [복사]를 눌러 주세요.');
+  }
   function doShare() {
     if (MODE === 'iframe') { try { window.parent.postMessage({ type: 'woncard-share' }, '*'); } catch (e) {} return; }
     var url = /^https?:$/.test(location.protocol) ? location.href.split('#')[0] : '';
     if (!url) {
-      var dlg = byId('share-dialog'); openDialog(dlg);
-      var st = byId('share-text'); if (st) st.textContent = '지금은 파일로 열려 있어 외부로 보낼 주소가 없습니다. 이 명함 파일(HTML)을 그대로 카카오톡·문자로 보내면 받는 사람이 바로 열 수 있습니다.';
-      var si = byId('share-url'); if (si) si.value = '';
+      showShareDialog('', '지금은 파일로 열려 있어 외부로 보낼 주소가 없습니다. 이 명함 파일(HTML)을 그대로 카카오톡·문자로 보내면 받는 사람이 바로 열 수 있습니다.');
       return;
     }
-    if (navigator.share) {
-      navigator.share({ title: (CARD.name || '') + ' 명함', text: (CARD.titleLines || []).filter(Boolean).join(' · '), url: url }).catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        copyText(url).then(function (ok) { toast(ok ? '명함 링크를 복사했습니다.' : '아래 주소를 길게 눌러 복사해 주세요.'); });
-      });
+    var kakao = /kakaotalk/i.test(navigator.userAgent || '');
+    if (navigator.share && !kakao) {
+      try {
+        navigator.share({ title: (CARD.name || '') + ' 명함', text: (CARD.titleLines || []).filter(Boolean).join(' · '), url: url }).then(function () {
+          toast('공유 창을 열었습니다.');
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          copyText(url).then(function (ok) {
+            if (ok) toast('명함 링크를 복사했습니다.');
+            else showShareDialog(url, '복사가 되지 않았어요. 아래 [주소 전체 선택]을 누른 뒤 길게 눌러 복사해 주세요.');
+          });
+        });
+      } catch (e) { showShareDialog(url, '공유 창을 열 수 없습니다. 아래 주소를 복사해 보내 주세요.'); }
       return;
     }
     copyText(url).then(function (ok) {
-      var d = byId('share-dialog'), u = byId('share-url'), st = byId('share-text');
-      if (u) u.value = url;
-      if (st) st.textContent = ok ? '아래 링크를 복사해 카카오톡이나 문자로 보내세요.' : '복사가 되지 않으면 아래 주소를 길게 눌러 직접 복사해 주세요.';
-      if (d && !d.open) openDialog(d);
-      toast(ok ? '명함 링크를 복사했습니다.' : '아래 주소를 길게 눌러 복사해 주세요.');
+      if (ok) toast('명함 링크를 복사했습니다.');
+      showShareDialog(url, ok ? '링크를 복사했습니다. 카카오톡·문자에 붙여넣어 보내세요.' : '복사가 되지 않았어요. 아래 [주소 전체 선택]을 누른 뒤 길게 눌러 복사해 주세요.');
     });
   }
   document.querySelectorAll('[data-share]').forEach(function (b) { b.addEventListener('click', doShare); });
+  var selectUrlBtn = byId('select-url');
+  if (selectUrlBtn) selectUrlBtn.addEventListener('click', selectUrlInput);
   var copyUrlBtn = byId('copy-url');
   if (copyUrlBtn) copyUrlBtn.addEventListener('click', function () {
     var v = byId('share-url').value;
-    if (v) copyText(v).then(function (ok) { toast(ok ? '명함 링크를 복사했습니다.' : '아래 주소를 길게 눌러 복사해 주세요.'); });
+    if (v) copyText(v).then(function (ok) { toast(ok ? '명함 링크를 복사했습니다.' : '복사가 되지 않으면 [주소 전체 선택]을 누른 뒤 길게 눌러 복사해 주세요.'); });
   });
 
   var webNav = /^https?:$/.test(location.protocol) && !/pickle/i.test(navigator.userAgent) && MODE !== 'iframe';
@@ -517,12 +536,17 @@ function wonCardInit(CARD, MODE) {
 let currentView = 'vault';
 let previewCard = null;
 let previewShared = false;
+let previewTemp = false;
 let editingId = null;
 let draft = null;
 let pendingDeleteId = null;
 let pendingWorkImgIdx = -1;
 let shareCard = null;
+let shareInfo = null;
+let landingTheme = 1;
 let toastTimer = null;
+
+function isKakaoInApp() { return /kakaotalk/i.test(navigator.userAgent || ''); }
 
 function toast(text) {
   const el = $('#toast'); if (!el) return;
@@ -533,10 +557,20 @@ function openDlg(d) { if (d && !d.open) { try { d.showModal(); } catch (e) { d.s
 function closeDlg(d) { if (d && d.open) { try { d.close(); } catch (e) { d.removeAttribute('open'); } } }
 
 /* ───────────────────────── tabs / views ───────────────────────── */
-function updateTabCount() { const el = $('#tab-count'); if (el) el.textContent = String(cardOrder.length); }
+function updateTabCount() {
+  const n = cardOrder.length;
+  const el = $('#tab-count'); if (el) { el.textContent = String(n); el.hidden = n === 0; }
+  const lbl = $('#tab-vault-label'); if (lbl) lbl.textContent = n === 0 ? '시작하기' : '명함 보관함';
+}
+
+function syncThemeGroup(root, theme) {
+  if (!root) return;
+  $$('.theme-card', root).forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.theme) === Number(theme || 1))));
+}
 
 function switchView(name) {
   currentView = name;
+  document.body.dataset.view = name;
   $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
   $('#view-vault').hidden = name !== 'vault';
   $('#view-form').hidden = name !== 'form';
@@ -587,19 +621,12 @@ function vaultItemHtml(card) {
 function renderVault() {
   const list = $('#vault-list'); if (!list) return;
   const items = cardOrder.map((id) => cards.get(id)).filter(Boolean);
+  const empty = items.length === 0;
+  const home = $('#vault-home'), onboard = $('#vault-onboard');
+  if (home) home.hidden = empty;
+  if (onboard) onboard.hidden = !empty;
   list.innerHTML = items.map((c) => vaultItemHtml(c)).join('');
-  const empty = $('#vault-empty');
-  if (empty) {
-    empty.hidden = items.length > 0;
-    if (!items.length && !empty.dataset.ready) {
-      empty.innerHTML = '<strong>아직 보관된 명함이 없습니다</strong>' +
-        '내 명함을 만들면 이곳에 보관되고, 언제든 수정·복제·링크 공유·HTML 저장을 할 수 있습니다.' +
-        '<div style="margin-top:16px"><button type="button" class="btn primary" id="vault-empty-new">+ 새 명함 만들기</button></div>';
-      empty.dataset.ready = '1';
-      const b = $('#vault-empty-new');
-      if (b) b.addEventListener('click', () => startNew(previewCard ? previewCard.theme : 1));
-    }
-  }
+  if (empty && onboard) syncThemeGroup($('#onboard-themes'), landingTheme);
   updateTabCount();
 }
 
@@ -633,56 +660,190 @@ function renderPreview() {
   $('#pv-name').textContent = previewCard.name || previewCard.nameEn || '명함';
   const badge = $('#pv-badge'); badge.className = 'theme-badge t' + t; badge.textContent = th.label;
   $('#pv-shared-tag').hidden = !previewShared;
-  $('#pv-save-shared').hidden = !previewShared;
-  $('#pv-edit').hidden = previewShared;
-  $('#pv-edit').textContent = '수정';
+  const tempTag = $('#pv-temp-tag'); if (tempTag) tempTag.hidden = !previewTemp;
+  const tsw = $('.theme-switch'); if (tsw) tsw.hidden = previewShared; /* a received card cannot be re-themed by the visitor */
   $('#view-preview').dataset.theme = t;
   $$('.theme-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pvTheme === t)));
+
+  /* bottom action bar depends on how the preview was opened */
+  const gp = $('#gift-primary'), ge = $('#gift-edit'), gs = $('#gift-save'), gb = $('.giftbar');
+  if (previewShared) {
+    gp.textContent = '나도 1분 만에 명함 만들기';
+    if (ge) ge.hidden = true;
+    gs.hidden = false;
+  } else if (previewTemp) {
+    gp.textContent = '저장하고 보관함에 넣기';
+    if (ge) ge.hidden = false;
+    gs.hidden = true;
+  } else {
+    gp.textContent = '수정하기';
+    if (ge) ge.hidden = true;
+    gs.hidden = true;
+  }
+  if (gb) {
+    const visible = $$('.gift-row > *', gb).filter((b) => !b.hidden).length;
+    gb.classList.toggle('many', visible >= 4);
+  }
+  document.title = previewShared
+    ? ((previewCard.name || previewCard.nameEn || '명함') + ' — 디지털 명함')
+    : '명함 생성기 · 1분 디지털 명함';
   const frame = $('#card-frame');
   frame.srcdoc = buildCardDoc(previewCard, 'iframe');
-  const email = String(previewCard.email || '').trim();
-  const gc = $('#gift-contact');
-  if (email) { gc.href = 'mailto:' + email + '?subject=' + encodeURIComponent('협업 문의'); gc.hidden = false; }
-  else gc.hidden = true;
   const vcardBtn = $('#gift-vcard'); if (vcardBtn) vcardBtn.disabled = false;
 }
 
 function openCardInPreview(card) {
-  previewCard = cloneJSON(card); previewShared = false;
+  previewCard = cloneJSON(card); previewShared = false; previewTemp = false;
   switchView('preview');
 }
 
-function saveSharedToVault() {
+function commitPreviewToVault() {
   if (!previewCard) return;
-  const c = cloneJSON(previewCard); c.id = newId();
-  if (persistCard(c)) {
-    previewCard = cloneJSON(c); previewShared = false;
-    updateTabCount(); renderPreview();
-    toast('보관함에 저장했습니다.');
+  const c = cloneJSON(previewCard);
+  const isEdit = !previewShared && !!(c.id && cards.has(c.id));
+  if (!isEdit) c.id = newId();
+  normalizeCard(c);
+  delete c.__websiteShown;
+  if (!persistCard(cloneJSON(c))) return;
+  previewCard = cloneJSON(cards.get(c.id)); previewShared = false; previewTemp = false;
+  editingId = null; draft = null;
+  updateTabCount(); renderVault(); renderPreview();
+  toast(isEdit ? '명함을 수정했습니다.' : '보관함에 저장했습니다.');
+  if (location.hash && location.hash.indexOf('card=') >= 0) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
 }
 
 /* ───────────────────────── share / export ───────────────────────── */
-function encodePayload(obj) {
-  const json = JSON.stringify({ v: 1, c: obj });
-  const bytes = new TextEncoder().encode(json);
+/* Share link payload (v2):
+   "WCB2" + flag(1B: 0 raw / 1 deflate-raw) + jsonLen(uint32 LE) + json bytes + binary blobs
+   - Photo & work images travel as raw bytes (one base64 pass, no double-encoded data: URLs).
+   - JSON text is deflate-compressed when CompressionStream is available (modern Chrome/Safari/Kakao webview).
+   - Legacy v1 links (base64url of JSON with data: URLs) still decode. */
+const LINK_BUDGET = 6000;   /* target ceiling in characters; Kakao's internal share limit is ~10,000 */
+const LINK_HARD_MAX = 9000; /* above this we drop the photo / warn the user */
+
+function b64urlFromBytes(bytes) {
   let bin = ''; const CH = 0x8000;
   for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
-function decodePayload(str) {
-  try {
-    let s = String(str).replace(/-/g, '+').replace(/_/g, '/');
-    while (s.length % 4) s += '=';
-    const bin = atob(s);
-    const bytes = new Uint8Array(bin.length);
+function bytesFromB64url(str) {
+  let s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function utf8Bytes(str) { return new TextEncoder().encode(str); }
+async function deflateRaw(bytes) {
+  if (typeof CompressionStream === 'function') {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      return { bytes: new Uint8Array(await new Response(stream).arrayBuffer()), flag: 1 };
+    } catch (e) {}
+  }
+  return { bytes, flag: 0 };
+}
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream !== 'function') throw new Error('decompress unsupported');
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function dataURLToBytes(dataUrl) {
+  const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/i.exec(String(dataUrl || ''));
+  if (!m) return null;
+  const type = m[1] || 'image/jpeg';
+  let bytes;
+  if (m[2]) {
+    const bin = atob(m[3].replace(/\s/g, ''));
+    bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } else {
+    bytes = utf8Bytes(decodeURIComponent(m[3]));
+  }
+  return { type, bytes };
+}
+function bytesToBase64(bytes) {
+  let bin = ''; const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(bin);
+}
+function bytesToDataURL(type, bytes) { return 'data:' + (type || 'image/jpeg') + ';base64,' + bytesToBase64(bytes); }
+
+function slimCardForLink(card) {
+  const c = cloneJSON(card);
+  delete c.__websiteShown;
+  delete c.id;
+  const defs = { eyebrow: 'SPACE · BRAND · AI', contactTitle: '필요한 협업을 함께 이야기해 주세요.' };
+  Object.keys(c).forEach((k) => {
+    const v = c[k];
+    if (v === '' || v === null || v === undefined) { delete c[k]; return; }
+    if (Array.isArray(v) && !v.length) { delete c[k]; return; }
+    if (defs[k] !== undefined && v === defs[k]) delete c[k];
+  });
+  if (Array.isArray(c.titleLines)) {
+    while (c.titleLines.length && !String(c.titleLines[c.titleLines.length - 1] || '').trim()) c.titleLines.pop();
+    if (!c.titleLines.length) delete c.titleLines;
+  }
+  if (Array.isArray(c.metrics)) {
+    const ms = c.metrics.filter((m) => m && (String(m.v || '').trim() || String(m.l || '').trim()));
+    if (ms.length) c.metrics = ms; else delete c.metrics;
+  }
+  if (c.promoFooter === true) delete c.promoFooter; /* default is on */
+  return c;
+}
+
+async function encodeCardPayload(card, attachments) {
+  /* attachments: [{type:'image/webp', bytes:Uint8Array}] */
+  const atts = attachments || [];
+  const jsonBytes = utf8Bytes(JSON.stringify({ v: 2, c: card, b: atts.map((a) => ({ t: a.type, l: a.bytes.length })) }));
+  const z = await deflateRaw(jsonBytes);
+  const total = 4 + 1 + 4 + z.bytes.length + atts.reduce((n, a) => n + a.bytes.length, 0);
+  const out = new Uint8Array(total);
+  out.set([0x57, 0x43, 0x42, 0x32], 0); /* WCB2 */
+  out[4] = z.flag;
+  new DataView(out.buffer).setUint32(5, z.bytes.length, true);
+  out.set(z.bytes, 9);
+  let off = 9 + z.bytes.length;
+  for (const a of atts) { out.set(a.bytes, off); off += a.bytes.length; }
+  return b64urlFromBytes(out);
+}
+
+async function decodePayload(str) {
+  try {
+    const bytes = bytesFromB64url(str);
+    if (bytes.length > 9 && bytes[0] === 0x57 && bytes[1] === 0x43 && bytes[2] === 0x42 && bytes[3] === 0x32) {
+      const flag = bytes[4];
+      const len = new DataView(bytes.buffer, bytes.byteOffset + 5, 4).getUint32(0, true);
+      let jsonBytes = bytes.subarray(9, 9 + len);
+      if (flag === 1) jsonBytes = await inflateRaw(jsonBytes);
+      const obj = JSON.parse(new TextDecoder().decode(jsonBytes));
+      if (!obj || !obj.c || typeof obj.c !== 'object') return null;
+      const meta = Array.isArray(obj.b) ? obj.b : [];
+      let off = 9 + len;
+      const urls = meta.map((m) => {
+        const l = Number(m && m.l) || 0;
+        const b = bytes.subarray(off, off + l); off += l;
+        return bytesToDataURL(m && m.t, b);
+      });
+      const restore = (v) => {
+        const mm = /^@b(\d+)$/.exec(String(v || ''));
+        return mm && urls[Number(mm[1])] ? urls[Number(mm[1])] : v;
+      };
+      if (obj.c.photo) obj.c.photo = restore(obj.c.photo);
+      if (Array.isArray(obj.c.works)) obj.c.works.forEach((w) => { if (w && w.img) w.img = restore(w.img); });
+      return obj.c;
+    }
+    /* legacy v1: base64url of plain JSON {v:1, c:{...}} */
     const obj = JSON.parse(new TextDecoder().decode(bytes));
     if (!obj || !obj.c || typeof obj.c !== 'object') return null;
     return obj.c;
   } catch (e) { return null; }
 }
-function readSharedFromLocation() {
+
+async function readSharedFromLocation() {
   let raw = '';
   try {
     if (location.hash) {
@@ -697,10 +858,10 @@ function readSharedFromLocation() {
   } catch (e) { raw = ''; }
   if (!raw) return null;
   try { raw = decodeURIComponent(raw); } catch (e) {}
-  return decodePayload(raw);
+  return await decodePayload(raw);
 }
 
-function shrinkDataURL(dataUrl, maxW, q) {
+function resizeDataURL(dataUrl, maxW, q) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
@@ -710,51 +871,167 @@ function shrinkDataURL(dataUrl, maxW, q) {
         c.width = Math.max(1, Math.round(img.naturalWidth * scale));
         c.height = Math.max(1, Math.round(img.naturalHeight * scale));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', q));
+        let out = c.toDataURL('image/webp', q);
+        if (!/^data:image\/webp/i.test(out)) out = c.toDataURL('image/jpeg', q);
+        resolve(out);
       } catch (e) { resolve(dataUrl); }
     };
     img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
   });
 }
+async function attachmentFromDataURL(dataUrl, maxW, q) {
+  const resized = await resizeDataURL(dataUrl, maxW, q);
+  const parsed = dataURLToBytes(resized);
+  if (!parsed) return null;
+  return { type: parsed.type, bytes: parsed.bytes };
+}
+const PHOTO_TIERS = [
+  { w: 200, q: 0.62 }, { w: 160, q: 0.56 }, { w: 128, q: 0.5 },
+  { w: 104, q: 0.45 }, { w: 88, q: 0.42 }, { w: 72, q: 0.4 }
+];
 
-async function buildShareLink(card) {
-  let base = '';
-  if (/^https?:$/.test(location.protocol)) base = location.href.split('#')[0].split('?')[0];
-  if (!base) return null;
-  const slim = cloneJSON(card);
-  delete slim.__websiteShown;
-  if (slim.photo && slim.photo.indexOf('data:') === 0) slim.photo = await shrinkDataURL(slim.photo, 200, 0.62);
-  for (const w of (slim.works || [])) { if (w.img && w.img.indexOf('data:') === 0) w.img = await shrinkDataURL(w.img, 150, 0.55); }
-  let url = base + '#card=' + encodePayload(slim);
-  if (url.length > 30000) {
-    for (const w of (slim.works || [])) { if (w.img && w.img.indexOf('data:') === 0) w.img = ''; }
-    url = base + '#card=' + encodePayload(slim);
-  }
-  if (url.length > 30000 && slim.photo && slim.photo.indexOf('data:') === 0) {
-    slim.photo = await shrinkDataURL(slim.photo, 110, 0.5); url = base + '#card=' + encodePayload(slim);
-  }
-  if (url.length > 30000 && slim.photo && slim.photo.indexOf('data:') === 0) {
-    slim.photo = ''; url = base + '#card=' + encodePayload(slim);
-  }
-  return url;
+/* Share links must always live on the public card site so recipients can open them.
+   - When the app itself is served from the public host (or localhost during tests), use its current URL.
+   - Inside another host (e.g. the Pickle app webview, a file:// copy), still point to https://card.onpamedia.com/. */
+const SHARE_HOST = 'card.onpamedia.com';
+function shareBase() {
+  try {
+    if (/^https?:$/.test(location.protocol)) {
+      const h = location.hostname;
+      if (h === SHARE_HOST || h === 'studioireum.github.io' || h === 'localhost' || h === '127.0.0.1') {
+        return location.href.split('#')[0].split('?')[0];
+      }
+    }
+  } catch (e) {}
+  return 'https://' + SHARE_HOST + '/';
 }
 
+async function buildShareLink(card) {
+  const base = shareBase();
+  if (!base) return null;
+  const slim = slimCardForLink(card);
+  delete slim.id;
+  const info = { base, url: '', length: 0, droppedPhoto: false, droppedWorks: 0, photoWidth: 0 };
+
+  /* pull data: images out of the JSON so they can travel as raw bytes */
+  let photoSrc = '';
+  if (slim.photo && /^data:/i.test(slim.photo)) { photoSrc = slim.photo; delete slim.photo; }
+  const workSrcs = {};
+  (slim.works || []).forEach((w, i) => {
+    if (w && w.img && /^data:/i.test(w.img)) { workSrcs[i] = w.img; delete w.img; }
+  });
+
+  const headPayload = await encodeCardPayload(slim, []);
+  const headLen = (base + '#card=' + headPayload).length;
+
+  const buildWith = async (photoAtt, workAttMap) => {
+    const c = cloneJSON(slim);
+    const atts = [];
+    if (photoAtt) { c.photo = '@b' + atts.length; atts.push(photoAtt); }
+    (c.works || []).forEach((w, i) => {
+      if (workAttMap && workAttMap[i]) { w.img = '@b' + atts.length; atts.push(workAttMap[i]); }
+    });
+    const payload = await encodeCardPayload(c, atts);
+    return base + '#card=' + payload;
+  };
+
+  /* 1) profile photo: largest tier that keeps the link within the budget */
+  let chosenPhoto = null;
+  if (photoSrc) {
+    let lastTried = null;
+    for (const tier of PHOTO_TIERS) {
+      const att = await attachmentFromDataURL(photoSrc, tier.w, tier.q);
+      if (!att) continue;
+      lastTried = { att, w: tier.w };
+      const est = headLen + Math.ceil(att.bytes.length / 3) * 4 + 16;
+      if (est <= LINK_BUDGET) { chosenPhoto = lastTried; break; }
+    }
+    if (!chosenPhoto) chosenPhoto = lastTried; /* smallest tier; hard-max check below */
+    if (chosenPhoto) {
+      const testUrl = await buildWith(chosenPhoto.att, null);
+      if (testUrl.length > LINK_HARD_MAX) { chosenPhoto = null; info.droppedPhoto = true; }
+      else info.photoWidth = chosenPhoto.w;
+    }
+  }
+
+  /* 2) work images: include all (small thumbs) only if the link stays within the budget */
+  let workAttMap = {};
+  const workKeys = Object.keys(workSrcs);
+  if (workKeys.length) {
+    const trial = {};
+    for (const idx of workKeys) {
+      const att = await attachmentFromDataURL(workSrcs[idx], 112, 0.5);
+      if (att) trial[idx] = att;
+    }
+    if (Object.keys(trial).length) {
+      const trialUrl = await buildWith(chosenPhoto ? chosenPhoto.att : null, trial);
+      if (trialUrl.length <= LINK_BUDGET) workAttMap = trial;
+      else info.droppedWorks = Object.keys(trial).length;
+    }
+  }
+
+  /* 3) final URL */
+  let url = await buildWith(chosenPhoto ? chosenPhoto.att : null, workAttMap);
+  if (url.length > LINK_HARD_MAX && chosenPhoto) {
+    chosenPhoto = null; info.droppedPhoto = true;
+    url = await buildWith(null, workAttMap);
+  }
+  info.length = url.length;
+  info.url = url;
+  return info;
+}
+
+let shareDialogSeq = 0;
 async function openShareDialog(card) {
   if (!card) return;
   shareCard = card;
+  const seq = ++shareDialogSeq;
   const dlg = $('#dlg-share');
   const desc = $('#share-desc'), wrap = $('#share-link-wrap'), hw = $('#share-html-wrap'), input = $('#share-url');
-  const link = await buildShareLink(card);
-  if (link) {
-    input.value = link;
-    desc.innerHTML = '아래 링크를 복사해 카카오톡이나 문자로 보내면 <b>받는 사람이 바로 명함을 열 수 있습니다.</b> 명함 내용이 링크 안에 함께 들어 있습니다.<br><span style="display:inline-block;margin-top:6px;font-size:12.5px">복사 버튼이 동작하지 않으면 입력칸을 길게 눌러 직접 복사해 주세요.</span>';
+  const meta = $('#share-meta'), kakaoTip = $('#share-kakao-tip'), htmlNote = $('#share-html-note');
+  const kakao = isKakaoInApp();
+  openDlg(dlg);
+  desc.textContent = '링크를 만드는 중입니다…';
+  input.value = '';
+  if (meta) meta.textContent = '';
+  wrap.hidden = true; hw.hidden = true;
+  const info = await buildShareLink(card);
+  if (seq !== shareDialogSeq) return;
+  shareInfo = info;
+  if (info && info.url) {
+    input.value = info.url;
+    const len = info.url.length;
+    desc.innerHTML = '아래 링크를 복사해 카카오톡이나 문자로 보내면 <b>받는 사람이 바로 명함을 열 수 있습니다.</b> 명함 내용이 링크 안에 함께 들어 있습니다.';
+    const parts = [];
+    parts.push('링크 길이 <b>' + len.toLocaleString() + '자</b>' + (info.photoWidth ? ' · 사진 ' + info.photoWidth + 'px로 압축' : ''));
+    if (info.droppedPhoto) parts.push('사진은 링크가 길어져 빠졌습니다.');
+    if (info.droppedWorks) parts.push('대표작 사진 ' + info.droppedWorks + '장은 링크에 넣지 않았습니다.');
+    if (len > 5000) parts.push('링크가 긴 편이라 카톡에서 잘리면 <b>HTML 파일로 저장</b>을 이용해 주세요.');
+    meta.innerHTML = parts.join(' · ');
     wrap.hidden = false; hw.hidden = true;
+    if (htmlNote) htmlNote.hidden = !kakao;
   } else {
     desc.innerHTML = '지금은 앱 안에서 열려 있어 외부로 보낼 주소가 없습니다. <b>[HTML 파일로 저장]</b>으로 명함 파일을 만들어 카카오톡·문자로 보내거나, 피클 앱의 ⋯ 공유에서 <b>보기 전용 링크</b>를 켜 주세요.';
     wrap.hidden = true; hw.hidden = false;
   }
-  openDlg(dlg);
+  if (kakaoTip) kakaoTip.hidden = !kakao;
+}
+
+async function quickCopyLink(card) {
+  if (!card) return;
+  const info = await buildShareLink(card);
+  if (!info || !info.url) { openShareDialog(card); return; }
+  if (isKakaoInApp()) { openShareDialog(card); return; }
+  const ok = await copyTextOuter(info.url);
+  if (ok) toast('명함 링크를 복사했습니다. 카톡·문자에 붙여넣어 보내세요.');
+  else openShareDialog(card);
+}
+
+function selectShareUrl() {
+  const input = $('#share-url'); if (!input || !input.value) return;
+  try { input.focus(); input.select(); input.setSelectionRange(0, input.value.length); } catch (e) {}
+  toast('주소가 선택되었습니다. 길게 눌러 [복사]를 눌러 주세요.');
 }
 
 function copyTextOuter(text) {
@@ -812,7 +1089,8 @@ function blankCard(theme) {
     photo: '',
     metrics: [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }],
     services: [], works: [], bio: '', edu: [], career: [],
-    contactTitle: '필요한 협업을 함께 이야기해 주세요.', contactSub: '', note: ''
+    contactTitle: '필요한 협업을 함께 이야기해 주세요.', contactSub: '', note: '',
+    promoFooter: true
   };
 }
 
@@ -844,17 +1122,19 @@ function fillForm() {
   $('#f-email').value = draft.email || '';
   $('#f-kakao').value = draft.kakao || '';
   $('#f-website').value = draft.website || '';
+  const promo = $('#f-promo'); if (promo) promo.checked = draft.promoFooter !== false;
   const ms = (draft.metrics || []).slice(0, 3);
   for (let i = 0; i < 3; i++) {
     $('#m' + (i + 1) + 'v').value = (ms[i] && ms[i].v) || '';
     $('#m' + (i + 1) + 'l').value = (ms[i] && ms[i].l) || '';
   }
-  $$('.theme-card').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.theme) === Number(draft.theme || 1))));
+  syncThemeGroup($('#theme-picker'), draft.theme || 1);
   renderPhotoPreview(); renderChips(); renderServiceList(); renderWorksList();
   $('#f-bio').value = draft.bio || '';
   $('#f-edu').value = itemsToText(draft.edu);
   $('#f-career').value = itemsToText(draft.career);
   draft.__websiteShown = draft.website || '';
+  renderLivePreview();
 }
 
 function readStaticIntoDraft() {
@@ -872,13 +1152,78 @@ function readStaticIntoDraft() {
   draft.website = wv;
   draft.kakao = $('#f-kakao').value.trim();
   draft.metrics = [1, 2, 3].map((i) => ({ v: $('#m' + i + 'v').value.trim(), l: $('#m' + i + 'l').value.trim() }));
+  const promo = $('#f-promo'); if (promo) draft.promoFooter = promo.checked;
+}
+
+/* gather everything typed in the form into `draft` */
+function collectDraftFromForm() {
+  if (!draft) return;
+  readStaticIntoDraft();
+  draft.metrics = (draft.metrics || []).map((m) => ({ v: String(m.v || '').trim(), l: String(m.l || '').trim() }));
+  draft.services = (draft.services || []).map((s) => ({ t: String(s.t || '').trim(), d: String(s.d || '').trim() })).filter((s) => s.t);
+  draft.works = (draft.works || []).map((w) => ({
+    img: w.img || '', title: String(w.title || '').trim(), sub: String(w.sub || '').trim(),
+    desc: String(w.desc || w.sub || '').trim(), cls: w.cls || '', w: w.w, h: w.h, alt: w.alt || ''
+  })).filter((w) => w.title || w.img);
+  draft.edu = parseLines($('#f-edu').value);
+  draft.career = parseLines($('#f-career').value);
+  draft.bio = $('#f-bio').value.trim();
+  draft.theme = Number(draft.theme) || 1;
+  draft.eyebrow = draft.eyebrow || 'SPACE · BRAND · AI';
+  if (!draft.contactSub) {
+    const svc = draft.services.slice(0, 2).map((s) => s.t).join(', ');
+    draft.contactSub = svc ? svc + ' 문의' : '궁금한 점은 편하게 연락해 주세요.';
+  }
 }
 
 function renderPhotoPreview() {
   const box = $('#photo-preview'); if (!box || !draft) return;
-  const initial = String((draft.name || $('#f-name') && $('#f-name').value || '?').trim().charAt(0) || '?');
+  const typedName = $('#f-name') ? $('#f-name').value : '';
+  const initial = String((draft.name || typedName || '?').trim().charAt(0) || '?');
   if (draft.photo) box.innerHTML = '<img src="' + esc(assetUrl(draft.photo, 'path')) + '" alt="프로필 사진 미리보기">';
   else box.textContent = initial;
+}
+
+function currentDraftValues() {
+  const v = (id) => { const el = $('#' + id); return el ? el.value.trim() : ''; };
+  return {
+    name: v('f-name'), nameEn: v('f-name-en'), org: v('f-org'),
+    title1: v('f-title1'), title2: v('f-title2'), brandSub: v('f-brandsub'),
+    phone: v('f-phone'), email: v('f-email')
+  };
+}
+
+/* lightweight live preview inside the form: theme + the 5 core fields */
+function renderLivePreview() {
+  const box = $('#live-preview'); if (!box || !draft) return;
+  const t = String(draft.theme || 1);
+  box.className = 'live-card t' + t;
+  const v = currentDraftValues();
+  const name = v.name || v.nameEn;
+  const initial = (name || '?').trim().charAt(0) || '?';
+  const photo = draft.photo ? assetUrl(draft.photo, 'path') : '';
+  const photoHtml = photo
+    ? '<div class="lc-photo"><img src="' + esc(photo) + '" alt=""></div>'
+    : '<div class="lc-photo">' + esc(initial) + '</div>';
+  const sub = v.brandSub || 'SPACE · BRAND · AI';
+  const titleLine = [v.title1, v.title2].filter(Boolean).join(' · ');
+  const pos = (titleLine || v.org)
+    ? '<p class="lc-pos">' + (titleLine ? esc(titleLine) : '<span class="lc-empty">직함</span>') + (v.org ? '<em>' + esc(v.org) + '</em>' : '') + '</p>'
+    : '<p class="lc-pos"><span class="lc-empty">직함 · 소속을 입력하면 여기에 표시됩니다</span></p>';
+  const actions = '<div class="lc-actions">' +
+    (v.phone ? '<span class="lc-btn primary">전화 ' + esc(v.phone) + '</span>' : '<span class="lc-btn primary lc-empty">전화</span>') +
+    (v.email ? '<span class="lc-btn">' + esc(v.email) + '</span>' : '<span class="lc-btn lc-empty">이메일</span>') +
+    '</div>';
+  box.innerHTML =
+    '<div class="lc-cover" aria-hidden="true"></div>' +
+    '<div class="lc-body">' + photoHtml +
+      '<div class="lc-txt">' +
+        '<p class="lc-sub">' + esc(sub) + '</p>' +
+        '<strong class="lc-name' + (name ? '' : ' lc-empty') + '">' + esc(name || '성함') + '</strong>' +
+        (v.nameEn && v.name ? '<span class="lc-en">' + esc(v.nameEn) + '</span>' : '') +
+        pos + actions +
+      '</div>' +
+    '</div>';
 }
 
 function renderChips() {
@@ -928,22 +1273,33 @@ function renderWorksList() {
   const addBtn = $('#work-add'); if (addBtn) addBtn.disabled = works.length >= 6;
 }
 
-function startNew(theme) {
-  editingId = null;
-  draft = blankCard(theme || 1);
+function setAutofillOpen(open) {
+  const btn = $('#autofill-toggle'), body = $('#autofill-body');
+  if (btn) btn.setAttribute('aria-expanded', String(!!open));
+  if (body) body.hidden = !open;
+}
+function resetFormChrome() {
   const auto = $('#auto-text'); if (auto) auto.value = '';
-  clearPaperPreview();
+  const more = $('#sec-more'); if (more) more.open = false;
+  setAutofillOpen(false);
+}
+
+function startNew(theme) {
+  editingId = null; previewTemp = false;
+  draft = blankCard(theme || landingTheme || 1);
+  resetFormChrome();
   fillForm();
   $('#form-title').textContent = '새 명함 만들기';
-  $('#form-sub').textContent = '붙여넣기로 자동 채우고, 테마를 고른 뒤 5단계만 채우면 끝납니다.';
-  if (currentView === 'form') switchView('form'); else { currentView = ''; switchView('form'); }
+  $('#form-sub').textContent = '테마를 고르고 다섯 칸만 채우면 끝납니다. 성함만 있어도 저장됩니다.';
+  currentView = ''; switchView('form');
   const v = $('#view-form'); if (v) v.scrollTop = 0;
 }
 
 function startEdit(id) {
   const card = cards.get(id); if (!card) return;
-  editingId = id;
+  editingId = id; previewTemp = false;
   draft = cloneJSON(card); normalizeCard(draft); draft.id = id;
+  resetFormChrome();
   fillForm();
   $('#form-title').textContent = '명함 수정';
   $('#form-sub').textContent = (card.name || '이 명함') + ' 명함을 고치는 중입니다. 저장하면 바로 반영됩니다.';
@@ -952,54 +1308,62 @@ function startEdit(id) {
 }
 
 function startNewFromCard(card) {
-  editingId = null;
+  editingId = null; previewTemp = false;
   draft = cloneJSON(card); normalizeCard(draft); draft.id = null;
   delete draft.__websiteShown;
+  resetFormChrome();
   fillForm();
   $('#form-title').textContent = '새 명함 만들기';
   $('#form-sub').textContent = '공유받은 명함의 내용을 바탕으로 내 명함을 만듭니다. 이름과 연락처를 바꿔 저장하세요.';
-  const auto = $('#auto-text'); if (auto) auto.value = '';
-  clearPaperPreview();
   currentView = ''; switchView('form');
   const v = $('#view-form'); if (v) v.scrollTop = 0;
 }
 
 function cancelForm() {
+  previewTemp = false;
   if (editingId && cards.has(editingId)) {
     previewCard = cloneJSON(cards.get(editingId)); previewShared = false;
     switchView('preview');
   } else {
+    editingId = null; draft = null;
     switchView('vault');
   }
 }
 
+/* [미리보기] from the form: opens the real card without saving yet */
+function openPreviewFromForm() {
+  if (!draft) return;
+  collectDraftFromForm();
+  if (!draft.name) {
+    toast('성함을 입력해 주세요. (필수)');
+    $('#f-name').focus();
+    const sec = $('#sec-basic'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  previewCard = cloneJSON(draft);
+  if (!previewCard.id) previewCard.id = null;
+  previewShared = false; previewTemp = true;
+  switchView('preview');
+}
+
 function saveForm() {
   if (!draft) return;
-  readStaticIntoDraft();
-  if (!draft.name) { toast('이름을 입력해 주세요. (필수)'); $('#f-name').focus(); $('#step-2').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  draft.metrics = (draft.metrics || []).map((m) => ({ v: String(m.v || '').trim(), l: String(m.l || '').trim() }));
-  draft.services = (draft.services || []).map((s) => ({ t: String(s.t || '').trim(), d: String(s.d || '').trim() })).filter((s) => s.t);
-  draft.works = (draft.works || []).map((w) => ({
-    img: w.img || '', title: String(w.title || '').trim(), sub: String(w.sub || '').trim(),
-    desc: String(w.desc || w.sub || '').trim(), cls: w.cls || '', w: w.w, h: w.h, alt: w.alt || ''
-  })).filter((w) => w.title || w.img);
-  draft.edu = parseLines($('#f-edu').value);
-  draft.career = parseLines($('#f-career').value);
-  draft.bio = $('#f-bio').value.trim();
-  draft.theme = Number(draft.theme) || 1;
-  draft.eyebrow = draft.eyebrow || 'SPACE · BRAND · AI';
-  if (!draft.contactSub) {
-    const svc = draft.services.slice(0, 2).map((s) => s.t).join(', ');
-    draft.contactSub = svc ? svc + ' 문의' : '궁금한 점은 편하게 연락해 주세요.';
+  collectDraftFromForm();
+  if (!draft.name) {
+    toast('성함을 입력해 주세요. (필수)');
+    $('#f-name').focus();
+    const sec = $('#sec-basic'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
   }
   const isEdit = !!(editingId && cards.has(editingId));
-  if (!isEdit && draft.id && cards.has(draft.id)) draft.id = null; // safety: duplicate of an existing card
+  if (!isEdit && draft.id && cards.has(draft.id)) draft.id = null; /* safety: duplicate of an existing card */
   draft.id = isEdit ? editingId : newId();
   delete draft.__websiteShown;
   if (!persistCard(cloneJSON(draft))) return;
   toast(isEdit ? '명함을 수정했습니다.' : '명함을 저장했습니다.');
-  previewCard = cloneJSON(cards.get(draft.id)); previewShared = false;
-  updateTabCount();
+  previewCard = cloneJSON(cards.get(draft.id)); previewShared = false; previewTemp = false;
+  editingId = null; draft = null;
+  updateTabCount(); renderVault();
   switchView('preview');
 }
 
@@ -1029,53 +1393,93 @@ async function processImageFile(file, opt) {
       c.height = Math.max(1, Math.round(img.naturalHeight * scale));
       ctx.drawImage(img, 0, 0, c.width, c.height);
     }
-    return c.toDataURL('image/jpeg', opt.q || 0.8);
+    let out = c.toDataURL('image/webp', opt.q || 0.8);
+    if (!/^data:image\/webp/i.test(out)) out = c.toDataURL('image/jpeg', opt.q || 0.8);
+    return out;
   } finally {
     try { URL.revokeObjectURL(url); } catch (e) {}
   }
 }
 
-let paperPhotoUrl = '';
-function clearPaperPreview() {
-  const p = $('#paper-preview'); if (p) p.hidden = true;
-  const img = $('#paper-preview-img'); if (img) img.removeAttribute('src');
-  const inp = $('#paper-photo-input'); if (inp) inp.value = '';
-  if (paperPhotoUrl) { try { URL.revokeObjectURL(paperPhotoUrl); } catch (e) {} paperPhotoUrl = ''; }
-}
-
 /* ───────────────────────── smart autofill parser ───────────────────────── */
-const TITLE_WORDS = ['대표이사', '대표', 'CEO', 'CTO', 'CFO', 'COO', 'Founder', 'Co-Founder', '사장', '부사장', '회장', '부회장', '이사', '상무', '전무', '부장', '차장', '과장', '팀장', '파트장', '센터장', '원장', '소장', '실장', '국장', '위원장', '위원', '교수', '강사', '교사', '변호사', '회계사', '세무사', '노무사', '변리사', '기자', 'PD', '작가', '연구원', '연구소장', '디자이너', '디렉터', '아트디렉터', '크리에이티브 디렉터', '컨설턴트', '엔지니어', '개발자', '프로그래머', '매니저', '담당자', '담당', '주임', '비서', '코디네이터', '큐레이터', '발행인', '편집장', '대표작가', 'Director', 'Manager', 'Designer', 'Engineer', 'Developer', 'President', 'Vice President', 'Head of', 'Lead', 'Editor', 'Professor', 'Lawyer', 'Consultant', 'Architect', 'Photographer', 'Producer', 'Marketer', 'Partner'];
+/* ───────────────────────── smart autofill parser ───────────────────────── */
+const TITLE_WORDS = ['대표이사', '대표', '부대표', 'CEO', 'CTO', 'CFO', 'COO', 'Founder', 'Co-Founder', '사장', '부사장', '회장', '부회장', '이사', '상무', '전무', '부장', '차장', '과장', '팀장', '파트장', '센터장', '원장', '소장', '실장', '국장', '본부장', '지사장', '지점장', '사무총장', '사무국장', '위원장', '위원', '교수', '강사', '교사', '변호사', '회계사', '세무사', '노무사', '변리사', '기자', '에디터', '리포터', '앵커', 'PD', '작가', '연구원', '연구소장', '디자이너', '디렉터', '아트디렉터', '크리에이티브 디렉터', '건축가', '감독', '컨설턴트', '엔지니어', '개발자', '프로그래머', '매니저', '담당자', '담당', '주임', '비서', '코디네이터', '큐레이터', '발행인', '편집장', '대표작가', '총괄', 'Director', 'Manager', 'Designer', 'Engineer', 'Developer', 'President', 'Vice President', 'Head of', 'Lead', 'Editor', 'Professor', 'Lawyer', 'Consultant', 'Architect', 'Photographer', 'Producer', 'Marketer', 'Partner'];
 const ORG_WORDS = ['주식회사', '(주)', '㈜', '스튜디오', '컴퍼니', '미디어', '뉴스', '신문', '협회', '재단', '협동조합', '연구원', '연구소', '대학교', '대학원', '병원', '의원', '법무법인', '회계법인', '세무법인', '그룹', '센터', '아카데미', 'Inc', 'Inc.', 'Co.', 'Ltd', 'Ltd.', 'Corp', 'Corp.', 'Studio', 'Media', 'Agency', 'Group', 'Lab', 'University', 'Hospital', 'Network'];
-const COMMON_WORDS = new Set(['이름', '성명', '직함', '직급', '직책', '소속', '회사', '주소', '전화', '전화번호', '휴대폰', '이메일', '메일', '홈페이지', '웹사이트', '카카오톡', '카톡', '인스타그램', '인스타', '유튜브', '블로그', '포트폴리오', '소개', '소개글', '프로필', '경력', '학력', '자격', '면허', '비즈니스', '마케팅', '디자인', '공간', '건축', '인테리어', '브랜드', '전략', '콘텐츠', '뉴스', '신문', '방송', '출판', '기획', '개발', '연구', '교육', '강의', '컨설팅', '사업', '운영', '관리', '총괄', '책임', '수석', '선임', '본부', '아카데미', '스튜디오', '컴퍼니', '그룹', '협회', '재단', '대학교', '대학원', '학과', '전공', '대한민국', '서울', '부산', '인천', '대구', '광주', '대전', '울산', '세종', '경기도', '강원도', '제주', '감사합니다', '반갑습니다', '안녕하세요', '연락주세요', '문의', '환영', '함께', '성장', '혁신', '창의', '열정', '신뢰', '소통', '협업', '파트너', '고객', '가치', '비전', '미션', '솔루션', '서비스', '제품', '플랫폼', '시스템', '프로젝트', '어워드', '수상', '대표작', '온파뉴스', '온파미디어', '발행인', '기자', '회의', '자료', '요약', '내용', '메시지', '대화', '채널', '계정', '링크', '공유', '저장', '확인', '신청', '예약', '계획', '일정', '목표', '결과', '완료', '진행', '준비', '시작', '마감', '오전', '오후', '오늘', '내일', '이번', '다음']);
+const COMMON_WORDS = new Set(['이름', '성명', '직함', '직급', '직책', '소속', '회사', '주소', '전화', '전화번호', '휴대폰', '이메일', '메일', '홈페이지', '웹사이트', '카카오톡', '카톡', '인스타그램', '인스타', '유튜브', '블로그', '포트폴리오', '소개', '소개글', '프로필', '경력', '학력', '자격', '면허', '비즈니스', '마케팅', '디자인', '공간', '건축', '인테리어', '브랜드', '전략', '콘텐츠', '뉴스', '신문', '방송', '출판', '기획', '개발', '연구', '교육', '강의', '컨설팅', '사업', '운영', '관리', '총괄', '책임', '수석', '선임', '본부', '아카데미', '스튜디오', '컴퍼니', '그룹', '협회', '재단', '대학교', '대학원', '학과', '전공', '대한민국', '서울', '부산', '인천', '대구', '광주', '대전', '울산', '세종', '경기도', '강원도', '제주', '감사합니다', '반갑습니다', '안녕하세요', '연락주세요', '문의', '환영', '함께', '성장', '혁신', '창의', '열정', '신뢰', '소통', '협업', '파트너', '고객', '가치', '비전', '미션', '솔루션', '서비스', '제품', '플랫폼', '시스템', '프로젝트', '어워드', '수상', '대표작', '온파뉴스', '온파미디어', '발행인', '기자', '회의', '자료', '요약', '내용', '메시지', '대화', '채널', '계정', '링크', '공유', '저장', '확인', '신청', '예약', '계획', '일정', '목표', '결과', '완료', '진행', '준비', '시작', '마감', '오전', '오후', '오늘', '내일', '이번', '다음', '부서', '회사명', '소속사', '직위', '성함']);
 const EN_STOP = new Set(['SPACE', 'BRAND', 'AI', 'DESIGN', 'MEDIA', 'STUDIO', 'NEWS', 'CONSULTING', 'MARKETING', 'CREATIVE', 'DIGITAL', 'GLOBAL', 'AGENCY', 'GROUP', 'LAB', 'COMPANY', 'UNIVERSITY', 'CEO', 'CTO', 'CFO', 'COO', 'DIRECTOR', 'MANAGER', 'DESIGNER', 'ENGINEER', 'DEVELOPER', 'FOUNDER', 'PRESIDENT', 'INC', 'CO', 'LTD', 'CORP', 'THE', 'AND', 'OF', 'FOR', 'WITH', 'PROJECT', 'PORTFOLIO', 'ART', 'STRATEGY', 'CONTENT', 'EDUCATION', 'LECTURE', 'ARCHITECTURE', 'INTERIOR', 'WEBSITE', 'MOBILE', 'OFFICE']);
 
+const DEPT_SUFFIX_RE = /(?:팀|부|실|과|본부|센터|그룹|파트|연구소|사업부|지점|지사|랩|Lab|Team|Dept\.?)$/;
+const DEPT_STOP = new Set(['정부', '내부', '외부', '전부', '일부', '대부분', '피부', '무부', '어부', '광부', '농부', '연부', '본부', '센터', '실', '부', '과', '팀', '그룹']);
+const SURNAMES = new Set('김이박최정강조윤장임한오서신권황안송전홍유고문양손배백허남심노하곽성차주우구민진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용봉경계피두감'.split(''));
+const ADDRESS_WORDS = /(?:서울|부산|인천|대구|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|로|길|동|구|군|시|번지|호|층|빌딩|타워|센터빌딩)/;
+
+function cleanPunct(s) { return String(s || '').replace(/^[,.;:!?'"“”‘’\[\](){}<>·•|/-]+|[,.;:!?'"“”‘’\[\](){}<>·•|/-]+$/g, '').trim(); }
+function stripNameFrom(s, name) {
+  let out = String(s || '');
+  if (!name) return out.trim();
+  out = out.split(name).join(' ');
+  const chars = Array.from(String(name));
+  if (chars.length >= 2) {
+    const re = new RegExp('(^|\\s)' + chars.map(escapeRe).join('\\s+') + '(?=\\s|$)', 'g');
+    out = out.replace(re, ' ');
+  }
+  return out.replace(/\s{2,}/g, ' ').trim();
+}
 function isBlackName(tok) {
+  if (!tok) return true;
   if (COMMON_WORDS.has(tok)) return true;
   if (TITLE_WORDS.includes(tok)) return true;
   if (ORG_WORDS.some((w) => tok.includes(w))) return true;
   return false;
 }
+function isTitleWord(w, s) {
+  if (/^[a-z .-]+$/i.test(w)) return new RegExp('(^|[^a-z])' + escapeRe(w.toLowerCase()) + '([^a-z]|$)').test(String(s).toLowerCase());
+  return String(s).includes(w);
+}
 function isTitlePart(s) {
-  const low = s.toLowerCase();
-  return TITLE_WORDS.some((w) => {
-    const lw = w.toLowerCase();
-    if (/^[a-z .-]+$/.test(lw)) return new RegExp('(^|[^a-z])' + escapeRe(lw) + '([^a-z]|$)').test(low);
-    return s.includes(w);
-  });
+  s = String(s || '');
+  return TITLE_WORDS.some((w) => isTitleWord(w, s));
 }
 function isOrgPart(s) {
-  const low = s.toLowerCase();
-  return ORG_WORDS.some((w) => {
-    const lw = w.toLowerCase();
-    if (/^[a-z .]+$/.test(lw)) return new RegExp('(^|[^a-z])' + escapeRe(lw) + '([^a-z]|$)').test(low);
-    return s.includes(w);
-  });
+  s = String(s || '');
+  return ORG_WORDS.some((w) => isTitleWord(w, s));
 }
+function isDeptPart(s) {
+  const t = String(s || '').trim();
+  if (!t || DEPT_STOP.has(t)) return false;
+  if (isTitlePart(t)) return false;
+  if (t.length < 2 || t.length > 14) return false;
+  return DEPT_SUFFIX_RE.test(t);
+}
+function firstTitleIndex(s) {
+  s = String(s || '');
+  let best = -1;
+  for (const w of TITLE_WORDS) {
+    if (/^[a-z .-]+$/i.test(w)) {
+      const m = new RegExp('(^|[^a-z])' + escapeRe(w.toLowerCase()) + '([^a-z]|$)', 'i').exec(s);
+      if (m) { const idx = m.index + (m[1] ? m[1].length : 0); if (best < 0 || idx < best) best = idx; }
+    } else {
+      const idx = s.indexOf(w);
+      if (idx >= 0 && (best < 0 || idx < best)) best = idx;
+    }
+  }
+  return best;
+}
+function isAddressLine(l) {
+  const t = String(l || '').trim();
+  if (!t) return false;
+  if (/^(?:주소|Address|Addr)\s*[:：]/i.test(t)) return true;
+  if (/[가-힣]+(?:시|도)\s*[가-힣]+(?:구|군|시)/.test(t)) return true;
+  if (/(?:로|길|번길|번지)\s*\d+/.test(t) && /\d/.test(t)) return true;
+  if (/(?:아파트|빌딩|타워|오피스텔|층|호)\s*\d*\s*$/.test(t) && t.length > 8) return true;
+  return false;
+}
+
 function normalizePhone(raw) {
-  let d = String(raw || '').replace(/[^\d+]/g, '');
+  let d = String(raw || '').trim().replace(/[^\d+]/g, '');
   if (d.indexOf('+82') === 0) d = '0' + d.slice(3);
-  else if (d.indexOf('82') === 0 && d.length >= 11) d = '0' + d.slice(2);
   else if (d.charAt(0) === '+') return String(raw).trim();
+  else if (d.indexOf('82') === 0 && d.length >= 11) d = '0' + d.slice(2);
   d = d.replace(/\D/g, '');
   if (d.indexOf('02') === 0) {
     if (d.length === 10) return d.slice(0, 2) + '-' + d.slice(2, 6) + '-' + d.slice(6);
@@ -1089,84 +1493,166 @@ function normalizePhone(raw) {
 
 function parseBusinessText(raw) {
   const out = {};
-  const text = String(raw || '').replace(/\r/g, '\n');
+  let text = String(raw || '').replace(/\r/g, '\n').replace(/\u00A0/g, ' ').replace(/[\uFF0E\u2024]/g, '.');
+  /* full-width digits / symbols -> ascii */
+  text = text.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[＋]/g, '+');
+
+  /* 1) email */
   const emailM = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/);
   if (emailM) out.email = emailM[0].trim();
+  if (out.email) text = text.split(out.email).join(' ');
 
-  const phoneRe = /(?:\+?82[-\s.]?)?0?1[016789][-.\s]?\d{3,4}[-.\s]?\d{4}|(?:\+?82[-\s.]?)?0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/;
-  const phoneM = text.match(phoneRe);
-  if (phoneM) out.phone = normalizePhone(phoneM[0].replace(/^[-.\s]+|[-.\s]+$/g, ''));
+  /* 2) phones — labelled first (M./H.P/T.), then any remaining 0xx number */
+  const NUM = '(?:\\+?82[-.\\s]?)?(?:\\(?0\\d{1,2}\\)?[-.\\s]?)\\d{3,4}[-.\\s]?\\d{4}';
+  const phones = [];
+  const addPhone = (rawNum, kind, labeled) => {
+    const norm = normalizePhone(rawNum);
+    if (!norm) return;
+    const digits = norm.replace(/\D/g, '');
+    if (digits.length < 8) return;
+    if (phones.some((p) => p.norm === norm)) { if (kind === 'mobile') { const ex = phones.find((p) => p.norm === norm); ex.kind = 'mobile'; ex.labeled = ex.labeled || labeled; } return; }
+    const mobile = kind === 'mobile' || /^01[016789]/.test(digits.replace(/^82/, '0'));
+    phones.push({ raw: rawNum, norm, kind: mobile ? 'mobile' : 'landline', labeled: !!labeled });
+  };
+  const labelRes = [
+    { kind: 'mobile', re: new RegExp('(?:^|[^A-Za-z])(?:H\\.?\\s?P\\.?|HP|Mobile|Cell|M\\.|휴대폰|핸드폰|휴대전화)\\s*[:：.]?\\s*(' + NUM + ')', 'gi') },
+    { kind: 'landline', re: new RegExp('(?:^|[^A-Za-z])(?:Tel\\.?|TEL\\.?|T\\.|전화|대표전화)\\s*[:：.]?\\s*(' + NUM + ')', 'gi') }
+  ];
+  labelRes.forEach(({ kind, re }) => {
+    let m; re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null) addPhone(m[1], kind, true);
+  });
+  const anyRe = new RegExp(NUM, 'g');
+  let pm;
+  while ((pm = anyRe.exec(text)) !== null) {
+    const around = text.slice(Math.max(0, pm.index - 6), pm.index) + '|' + text.slice(pm.index + pm[0].length, pm.index + pm[0].length + 2);
+    /* skip fax numbers and years / dates */
+    if (/(?:F\.?|Fax|팩스)\s*[:：.]?\s*$/i.test(text.slice(Math.max(0, pm.index - 5), pm.index))) continue;
+    if (/\d{4}\s*[-.]\s*$/.test(text.slice(Math.max(0, pm.index - 6), pm.index)) && /\d{2}\s*[-.]\s*$/.test(around)) continue;
+    const digits = pm[0].replace(/\D/g, '');
+    if (digits.length < 9) continue;
+    if (!/^0/.test(digits.replace(/^82/, ''))) continue;
+    addPhone(pm[0], /^01[016789]/.test(digits.replace(/^82/, '')) ? 'mobile' : 'landline', false);
+  }
+  const pickPhone = phones.find((p) => p.kind === 'mobile' && p.labeled) || phones.find((p) => p.kind === 'mobile') || phones.find((p) => p.labeled) || phones[0];
+  if (pickPhone) out.phone = pickPhone.norm;
 
-  const kakaoM = text.match(/(카카오톡?|카톡|KakaoTalk|Kakao|오픈채팅|ID|아이디)\s*[:：]?\s*([@A-Za-z0-9._-]{2,}|(?:https?:\/\/)?open\.kakao\.com\/\S+)/i);
+  /* 3) kakao */
+  const kakaoRe = /(?:카카오톡?|카톡|KakaoTalk|Kakao|오픈채팅|OpenChat)\s*(?:(?:ID|아이디)\s*)?[:：]?\s*((?:https?:\/\/)?open\.kakao\.com\/\S+|@?[A-Za-z0-9._-]{3,})/i;
+  const kakaoM = text.match(kakaoRe);
   if (kakaoM) {
-    let k = kakaoM[2].trim().replace(/^@/, '');
+    let k = kakaoM[1].trim();
     if (/^(https?:\/\/)?open\.kakao\.com/i.test(k)) { if (!/^https?:\/\//i.test(k)) k = 'https://' + k; out.kakao = k; }
-    else out.kakao = kakaoM[2].trim();
+    else out.kakao = k.replace(/^@/, '');
+    text = text.replace(kakaoM[0], ' ');
   }
 
-  let work = text;
-  if (out.email) work = work.split(out.email).join(' ');
-  if (out.kakao && /open\.kakao\.com/.test(out.kakao)) work = work.split(out.kakao.replace(/^https?:\/\//, '')).join(' ');
+  /* 4) websites (email already removed) */
   const siteCands = [];
-  const siteRe = /((?:https?:\/\/|www\.)[^\s<>"']+|(?<![@\w.\/-])(?:[a-z0-9][a-z0-9-]*\.)+(?:com|co\.kr|or\.kr|ac\.kr|go\.kr|net|org|kr|io|ai|dev|app|me|studio|design|shop)(?:\/[^\s<>"']*)?)/gi;
+  const siteRe = /((?:https?:\/\/[^\s<>"'|]+|www\.[^\s<>"'|]+|(?:[a-z0-9][a-z0-9-]*\.)+(?:com|co\.kr|or\.kr|ac\.kr|go\.kr|ne\.kr|re\.kr|net|org|kr|io|ai|dev|app|me|studio|design|shop|info|biz)(?:\/[^\s<>"'|]*)?))/gi;
   let sm;
-  while ((sm = siteRe.exec(work)) !== null) {
-    let u = sm[1].replace(/[.,;)\]]+$/g, '');
+  while ((sm = siteRe.exec(text)) !== null) {
+    let u = sm[1].replace(/[.,;:)\]}]+$/g, '');
     if (u.indexOf('@') >= 0) continue;
-    const bare = u.replace(/^https?:\/\//i, '');
-    if (/^open\.kakao\.com/i.test(bare)) { if (!out.kakao) out.kakao = 'https://' + bare; continue; }
-    if (/\.(png|jpe?g|gif|webp)(\?|$)/i.test(u)) continue;
+    const prev = sm.index > 0 ? text.charAt(sm.index - 1) : ' ';
+    if (/[@\w.\/-]/.test(prev)) continue;
+    const bare = u.replace(/^https?:\/\//i, '').toLowerCase();
+    if (/^open\.kakao\.com/i.test(bare)) { if (!out.kakao) out.kakao = 'https://' + u.replace(/^https?:\/\//i, ''); continue; }
+    if (/\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(u)) continue;
     siteCands.push(u);
   }
   if (siteCands.length) {
-    out.website = siteCands[0].replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/g, '');
+    const picked = siteCands.find((u) => /^(https?:\/\/|www\.)/i.test(u)) || siteCands[0];
+    out.website = picked.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/g, '');
   }
 
-  // lines with contact tokens/emoji stripped
-  const cleanLine = (l) => l
-    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ')
-    .replace(/https?:\/\/\S+|www\.\S+/gi, ' ')
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, ' ')
-    .replace(phoneRe, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
+  /* 5) line cleaning */
   const rawLines = text.split(/\n/).map((l) => l.trim()).filter(Boolean);
-  const lines = rawLines.map(cleanLine).filter((l) => l && !/^[\d\s\-+().]+$/.test(l));
+  const phoneRawList = phones.map((p) => p.raw).sort((a, b) => b.length - a.length);
+  const cleanLine = (l) => {
+    let s = l
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ')
+      .replace(/https?:\/\/\S+|www\.\S+/gi, ' ')
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, ' ');
+    phoneRawList.forEach((ph) => { s = s.split(ph).join(' '); });
+    s = s.replace(new RegExp(NUM, 'g'), ' ');
+    s = s.replace(/(?:^|[\s|,])(?:H\.?\s?P\.?|HP|Mobile|Cell|휴대폰|핸드폰|휴대전화|Tel\.?|TEL\.?|T\.?|전화|대표전화|Fax|팩스|F\.?|E-?mail|E\.|이메일|메일)\s*[:：.]?(?=\s|$|[,\/|])/gim, ' ');
+    s = s.replace(/(?:^|\n)\s*(?:이름|성명|성함|직함|직급|직책|직위|소속|회사|회사명|소속사|부서|영문명|영문|Name|Title|Position|Company|Organization|Org|Department|Dept|Tel|Phone|Mobile|Email|E-mail|주소|Address)\s*[:：]\s*/gim, '');
+    s = s.replace(/(?:^|\n)\s*(?:카카오톡?|카톡)\s*(?:(?:ID|아이디)\s*)?[:：]?\s*@?[A-Za-z0-9._-]{3,}\s*/gim, '');
+    s = s.replace(/\s{2,}/g, ' ').replace(/^[\s|·,•\/\-]+|[\s|·,•\/\-]+$/g, '').trim();
+    return s;
+  };
+  const lines = rawLines.map(cleanLine).filter((l) => l && !/^[\d\s\-+().,]+$/.test(l) && !isAddressLine(l));
 
   const grabLabel = (re) => { for (const l of rawLines) { const m = l.match(re); if (m && m[1] && m[1].trim()) return m[1].trim(); } return ''; };
-  const lblName = grabLabel(/(?:이름|성명|Name)\s*[:：]\s*(.+)$/i);
-  const lblTitle = grabLabel(/(?:직함|직급|직책|Title)\s*[:：]\s*(.+)$/i);
-  const lblOrg = grabLabel(/(?:소속|회사|직장|Company|Organization)\s*[:：]\s*(.+)$/i);
+  const lblName = grabLabel(/(?:이름|성명|성함|Name)\s*[:：]\s*(.+)$/i);
+  const lblTitle = grabLabel(/(?:직함|직급|직책|직위|Title|Position)\s*[:：]\s*(.+)$/i);
+  const lblOrg = grabLabel(/(?:소속|회사|직장|회사명|소속사|Company|Organization)\s*[:：]\s*(.+)$/i);
+  const lblDept = grabLabel(/(?:부서|Department|Dept)\s*[:：]\s*(.+)$/i);
   const lblEn = grabLabel(/(?:영문명|영문|English Name|English)\s*[:：]\s*(.+)$/i);
+  const lblIntro = grabLabel(/(?:소개|한\s?줄\s?소개|Intro|About)\s*[:：]\s*(.+)$/i);
 
-  // Korean name candidates
   const SPLIT_PARTS = /\s*[\/|｜·•,]\s*/;
+
+  /* parenthetical title next to a name: "홍길동(대표)" */
+  let parenName = '', parenTitle = '';
+  for (const l of lines) {
+    const m = l.match(/([가-힣]{2,4})\s*\(\s*([^)]{1,12})\s*\)/);
+    if (m && isTitlePart(m[2]) && !isBlackName(m[1])) { parenName = m[1]; parenTitle = m[2].trim(); break; }
+  }
+
+  /* 6) Korean name candidates */
   const nameCands = [];
   lines.forEach((line, li) => {
+    if (isOrgPart(line) && !isTitlePart(line) && line.split(/\s+/).length === 1) { /* single org token line - still could include name? skip parts below */ }
     const parts = line.split(SPLIT_PARTS).map((s) => s.trim()).filter(Boolean);
     parts.forEach((part) => {
-      const pt = part.replace(/\([^)]*\)/g, ' ').trim();
-      const toks = pt.split(/\s+/).map((t) => t.replace(/^[,.;:!?'"“”‘’\[\]()]+|[,.;:!?'"“”‘’\[\]()]+$/g, '')).filter(Boolean);
+      const pt = part.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ').trim();
+      if (!pt) return;
+      if (isOrgPart(pt) && !isTitlePart(pt)) return; /* pure company line */
+      const toks = pt.split(/\s+/).map(cleanPunct).filter(Boolean);
       toks.forEach((tok, ti) => {
         if (!/^[가-힣]{2,4}$/.test(tok)) return;
-        if (isBlackName(tok)) return;
-        const titlePart = isTitlePart(part);
-        if (titlePart && (tok === '대표' || tok === '기자')) return;
+        if (isBlackName(tok) || isDeptPart(tok)) return;
+        if (isTitlePart(part) && TITLE_WORDS.includes(tok)) return;
         let score = 0;
-        if (titlePart) score += 3;
-        if (toks.length === 1) score += 2;
-        else if (toks.length <= 3) score += 1;
-        if (li === 0) score += 1.5; else if (li === 1) score += 0.7;
+        if (isTitlePart(part)) score += 3;
+        if (toks.length === 1) score += 2; else if (toks.length <= 3) score += 1;
+        if (li === 0) score += 1.4; else if (li === 1) score += 0.8; else if (li === 2) score += 0.3;
         if (/^[가-힣]{3}$/.test(tok)) score += 0.5;
         if (toks.some((o, oi) => oi !== ti && TITLE_WORDS.includes(o))) score += 2;
+        if (SURNAMES.has(tok.charAt(0))) score += 0.8;
+        if (tok === parenName) score += 6;
         nameCands.push({ tok, score, li });
+      });
+      /* "홍 길동" / "원 혜 령" spaced Korean name */
+      const sp3 = /(?:^|\s)([가-힣])\s+([가-힣])\s+([가-힣])(?=\s|$|[\/|·,])/.exec(pt);
+      const sp2 = /(?:^|\s)([가-힣])\s+([가-힣]{1,2})(?=\s|$|[\/|·,])/.exec(pt);
+      const combos = [];
+      if (sp3) combos.push(sp3[1] + sp3[2] + sp3[3]);
+      if (sp2) combos.push(sp2[1] + sp2[2]);
+      combos.forEach((comb, ci) => {
+        if (comb.length < 2 || comb.length > 3) return;
+        if (isBlackName(comb) || isDeptPart(comb) || !SURNAMES.has(comb.charAt(0))) return;
+        const score = 5.2 - ci * 0.4 + (isTitlePart(part) ? 2 : 0) + (li === 0 ? 1 : 0);
+        nameCands.push({ tok: comb, score, li });
       });
     });
   });
   nameCands.sort((a, b) => b.score - a.score || a.li - b.li);
   let chosenName = lblName || (nameCands.length ? nameCands[0].tok : '');
+  chosenName = String(chosenName || '').replace(/^[,.;:]+|[,.;:]+$/g, '').trim();
+  if (chosenName && isTitlePart(chosenName) && chosenName.length <= 4) {
+    /* label grabbed a title-like word; fall back to scored candidates */
+    const alt = nameCands.find((c) => c.tok !== chosenName);
+    if (alt) chosenName = alt.tok;
+  }
+  if (lblName) {
+    const nm = lblName.replace(/\([^)]*\)/g, ' ').split(/\s+/).map(cleanPunct).find((t) => /^[가-힣]{2,4}$/.test(t) || /^[A-Za-z][A-Za-z .'-]+$/.test(t));
+    if (nm) chosenName = nm;
+  }
 
-  // English name candidates
+  /* 7) English name */
   const enCands = [];
   lines.forEach((line, li) => {
     const parts = line.split(SPLIT_PARTS);
@@ -1174,7 +1660,7 @@ function parseBusinessText(raw) {
       const p0 = part.replace(/[(){}\[\]]/g, ' ').replace(/[가-힣]+/g, ' ').trim();
       if (!p0 || /@|\d/.test(p0)) return;
       if (isOrgPart(p0) || isTitlePart(p0)) return;
-      let toks = p0.split(/\s+/).filter(Boolean).map((t) => t.replace(/^[,.;:]+|[,.;:]+$/g, '')).filter(Boolean);
+      const toks = p0.split(/\s+/).filter(Boolean).map((t) => cleanPunct(t)).filter(Boolean);
       if (toks.length < 2 || toks.length > 4) return;
       if (!toks.every((t) => /^[A-Za-z][A-Za-z'.-]*\.?$/.test(t))) return;
       if (toks.some((t) => EN_STOP.has(t.toUpperCase().replace(/\.$/, '')))) return;
@@ -1190,52 +1676,107 @@ function parseBusinessText(raw) {
   let nameEn = lblEn || (enCands.length ? enCands[0].p : '');
   if (chosenName && nameEn && nameEn === chosenName) nameEn = '';
 
-  // title
+  /* 8) title & department */
+  const deptCands = [];
+  if (lblDept) deptCands.push(lblDept);
   let titleLines = [];
-  if (lblTitle) titleLines = lblTitle.split(/\s*[\/|｜·•]\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 2);
-  if (!titleLines.length) {
+  if (lblTitle) {
+    titleLines = lblTitle.split(/\s*[\/|｜·•,]\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 2);
+  } else {
     const tc = [];
+    if (parenTitle) tc.push(parenTitle);
     lines.forEach((line) => {
+      if (line === chosenName || line === nameEn) return;
+      if (isAddressLine(line)) return;
       const parts = line.split(SPLIT_PARTS).map((s) => s.trim()).filter(Boolean);
       parts.forEach((part) => {
-        if (!isTitlePart(part)) return;
-        let t = part;
-        if (chosenName) t = t.replace(new RegExp('(^|\\s)' + escapeRe(chosenName) + '(?=\\s|$)', 'g'), ' ').replace(/\s{2,}/g, ' ').trim();
+        /* parenthetical dept/title: "최민수 과장(영업1팀)" */
+        const paren = /\(([^)]+)\)/.exec(part);
+        if (paren) {
+          const inner = paren[1].trim();
+          if (isDeptPart(inner)) { if (!deptCands.includes(inner)) deptCands.push(inner); }
+          else if (isTitlePart(inner)) { if (!tc.includes(inner)) tc.push(inner); }
+        }
+        const p = part.replace(/\([^)]*\)/g, ' ').trim();
+        if (!p) return;
+        if (isDeptPart(p)) { if (!deptCands.includes(p)) deptCands.push(p); return; }
+        if (!isTitlePart(p)) return;
+        /* pure dept with title: "디자인팀 팀장" isTitlePart & dept-like -> keep whole */
+        let t = stripNameFrom(p, chosenName);
+        if (isOrgPart(t) && !isTitlePart(t)) return;
+        if (isOrgPart(t)) {
+          const idx = firstTitleIndex(t);
+          if (idx > 0) t = t.slice(idx).trim();
+        }
         t = t.replace(/^[,.;:|/-]+|[,.;:|/-]+$/g, '').trim();
-        if (t && t !== chosenName) tc.push(t);
+        if (t && t !== chosenName && t !== nameEn) tc.push(t);
       });
     });
     const seen = new Set();
     titleLines = tc.filter((t) => { if (seen.has(t)) return false; seen.add(t); return true; }).slice(0, 2);
   }
+  /* merge a separately listed department with the first title line: "디자인팀" + "팀장" -> "디자인팀 팀장" */
+  const deptClean = deptCands.map((d) => String(d).trim()).filter((d) => d && !isTitlePart(d) || isDeptPart(d));
+  if (deptClean.length) {
+    const dept = deptClean[0];
+    if (titleLines.length && !titleLines.some((t) => t.includes(dept))) {
+      titleLines[0] = dept + ' ' + titleLines[0];
+    } else if (!titleLines.length) {
+      titleLines = [dept];
+    }
+  }
 
-  // org
+  /* 9) organization */
   let org = lblOrg;
   if (!org) {
     const oc = [];
     lines.forEach((line) => {
+      if (line === chosenName || line === nameEn) return;
+      if (isAddressLine(line)) return;
       const parts = line.split(SPLIT_PARTS).map((s) => s.trim()).filter(Boolean);
       parts.forEach((part) => {
-        if (isTitlePart(part)) return;
-        if (!isOrgPart(part)) return;
-        let o = part;
-        if (chosenName) o = o.replace(new RegExp('(^|\\s)' + escapeRe(chosenName) + '(?=\\s|$)', 'g'), ' ').replace(/\s{2,}/g, ' ').trim();
+        const p = part.replace(/\(\s*주\s*\)/g, '㈜').replace(/\([^)]*\)/g, ' ').trim();
+        if (!p || isDeptPart(p)) return;
+        if (!isOrgPart(p)) return;
+        let o = p;
+        o = stripNameFrom(o, chosenName);
+        if (isTitlePart(o)) {
+          const idx = firstTitleIndex(o);
+          if (idx > 0) o = o.slice(0, idx).trim();
+          else return; /* only the title word itself */
+        }
         o = o.replace(/^[,.;:|/-]+|[,.;:|/-]+$/g, '').trim();
         if (o) oc.push(o);
       });
     });
     org = oc.length ? oc[0] : '';
   }
+  /* pull a trailing department token out of the org string */
+  if (org) {
+    const sp = org.match(/^(.*\S)\s+([가-힣A-Za-z0-9&]+(?:팀|부|실|과|본부|센터|그룹|파트|연구소|사업부|지점|지사))$/);
+    if (sp && sp[1].trim().length >= 2 && !isBlackName(sp[2]) && isDeptPart(sp[2])) {
+      org = sp[1].trim();
+      const dept = sp[2].trim();
+      if (titleLines.length && !titleLines.some((t) => t.includes(dept))) titleLines[0] = dept + ' ' + titleLines[0];
+      else if (!titleLines.length) titleLines = [dept];
+    }
+  }
+  /* single-token org without keyword: if org came from a label keep, else ignore */
+  org = String(org || '').replace(/^[,.;:|/-]+|[,.;:|/-]+$/g, '').trim();
+  if (org && (org === chosenName || org === nameEn)) org = '';
 
-  if (chosenName) out.name = chosenName;
-  if (nameEn) out.nameEn = nameEn;
-  if (!chosenName && nameEn) out.name = nameEn;
-  if (titleLines.length) out.titleLines = titleLines;
+  if (chosenName) {
+    out.name = chosenName;
+    if (nameEn && nameEn !== chosenName) out.nameEn = nameEn;
+  } else if (nameEn) {
+    out.name = nameEn;
+  }
+  if (titleLines.length) out.titleLines = titleLines.slice(0, 2);
   if (org) out.org = org;
 
-  // one-line intro (sentence-like line)
+  /* 10) one-line intro */
   if (!out.intro) {
-    const introCand = lines.find((l) => l.length >= 16 && l.length <= 110 && !isTitlePart(l) && !isOrgPart(l) && l !== chosenName && l !== nameEn && !titleLines.includes(l) && l !== org && /[.!?다요]$/.test(l));
+    const introCand = lblIntro || lines.find((l) => l.length >= 16 && l.length <= 110 && !isTitlePart(l) && !isOrgPart(l) && l !== chosenName && l !== nameEn && !titleLines.includes(l) && l !== org && /[.!?다요]$/.test(l));
     if (introCand) out.intro = introCand;
   }
   return out;
@@ -1247,24 +1788,26 @@ function applyAutofill() {
   const text = ta.value;
   if (!text.trim()) { toast('먼저 명함·프로필 글자를 붙여넣어 주세요.'); ta.focus(); return; }
   const p = parseBusinessText(text);
-  // Replace previously auto-filled identity/contact fields so an older paste never lingers.
+  /* Replace previously auto-filled identity/contact fields so an older paste never lingers. */
   ['#f-name', '#f-name-en', '#f-title1', '#f-title2', '#f-org', '#f-phone', '#f-email', '#f-website', '#f-kakao'].forEach((sel) => { $(sel).value = ''; });
-  let n = 0;
+  let n = 0, extra = 0;
   if (p.name) { $('#f-name').value = p.name; n++; }
-  if (p.nameEn) { $('#f-name-en').value = p.nameEn; n++; }
-  if (p.titleLines && p.titleLines.length) { $('#f-title1').value = p.titleLines[0] || ''; $('#f-title2').value = p.titleLines[1] || ''; n++; }
+  if (p.nameEn) { $('#f-name-en').value = p.nameEn; n++; extra++; }
+  if (p.titleLines && p.titleLines.length) { $('#f-title1').value = p.titleLines[0] || ''; $('#f-title2').value = p.titleLines[1] || ''; n++; if (p.titleLines[1]) extra++; }
   if (p.org) { $('#f-org').value = p.org; n++; }
   if (p.phone) { $('#f-phone').value = p.phone; n++; }
   if (p.email) { $('#f-email').value = p.email; n++; }
-  if (p.website) { $('#f-website').value = p.website; n++; }
-  if (p.kakao) { $('#f-kakao').value = p.kakao; n++; }
-  if (p.intro) { $('#f-intro').value = p.intro; n++; }
+  if (p.website) { $('#f-website').value = p.website; n++; extra++; }
+  if (p.kakao) { $('#f-kakao').value = p.kakao; n++; extra++; }
+  if (p.intro) { $('#f-intro').value = p.intro; n++; extra++; }
   if (n) {
-    readStaticIntoDraft(); renderPhotoPreview();
+    if (draft) draft.name = $('#f-name').value.trim();
+    readStaticIntoDraft(); renderPhotoPreview(); renderLivePreview();
+    if (extra > 0) { const more = $('#sec-more'); if (more) more.open = true; }
     toast(n + '개 항목을 입력칸에 채웠습니다. 내용을 확인하고 다듬어 주세요.');
-    $('#step-2').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const sec = $('#sec-basic'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else {
-    toast('이름·연락처처럼 보이는 정보를 찾지 못했습니다. 직접 입력해 주세요.');
+    toast('이름·연락처처럼 보이는 정보를 찾지 못했습니다. 아래 5칸에 직접 입력해 주세요.');
   }
 }
 
@@ -1272,11 +1815,21 @@ function bindEvents() {
   /* tabs */
   $$('.tab').forEach((tab) => tab.addEventListener('click', () => {
     const t = tab.dataset.tab;
-    if (t === 'form') { startNew(previewCard ? previewCard.theme : 1); return; }
+    if (t === 'form') { startNew(previewCard ? previewCard.theme : landingTheme); return; }
     if (t === 'preview') { switchView('preview'); return; }
     switchView('vault');
   }));
-  $('#vault-new').addEventListener('click', () => startNew(previewCard ? previewCard.theme : 1));
+  $('#vault-new').addEventListener('click', () => startNew(previewCard ? previewCard.theme : landingTheme));
+
+  /* first-visit onboarding: theme choice + start */
+  const onboardThemes = $('#onboard-themes');
+  if (onboardThemes) onboardThemes.addEventListener('click', (e) => {
+    const btn = e.target.closest('.theme-card'); if (!btn) return;
+    landingTheme = Number(btn.dataset.theme) || 1;
+    syncThemeGroup(onboardThemes, landingTheme);
+  });
+  const onboardStart = $('#onboard-start');
+  if (onboardStart) onboardStart.addEventListener('click', () => startNew(landingTheme || 1));
 
   /* vault actions */
   $('#vault-list').addEventListener('click', (e) => {
@@ -1305,78 +1858,124 @@ function bindEvents() {
   $('#confirm-ok').addEventListener('click', confirmDelete);
 
   /* share dialog */
-  $('#share-copy').addEventListener('click', () => {
+  $('#share-copy').addEventListener('click', async () => {
     const v = $('#share-url').value; if (!v) return;
-    copyTextOuter(v).then((ok) => toast(ok ? '명함 링크를 복사했습니다.' : '주소를 길게 눌러 복사해 주세요.'));
+    const ok = await copyTextOuter(v);
+    if (ok) toast('명함 링크를 복사했습니다.');
+    else { selectShareUrl(); toast('복사가 되지 않았어요. 선택된 주소를 길게 눌러 [복사]해 주세요.'); }
   });
-  $('#share-html').addEventListener('click', () => { closeDlg($('#dlg-share')); exportStandalone(shareCard); });
-  $('#share-html-2').addEventListener('click', () => { closeDlg($('#dlg-share')); exportStandalone(shareCard); });
+  const selBtn = $('#share-select');
+  if (selBtn) selBtn.addEventListener('click', selectShareUrl);
+  const doHtmlFromDialog = () => {
+    closeDlg($('#dlg-share'));
+    exportStandalone(shareCard);
+    if (isKakaoInApp()) toast('카톡에서는 저장이 막힐 수 있어요. 안 되면 ⋯ → 다른 브라우저로 열기 후 다시 눌러 주세요.');
+  };
+  $('#share-html').addEventListener('click', doHtmlFromDialog);
+  $('#share-html-2').addEventListener('click', doHtmlFromDialog);
 
-  /* preview buttons */
-  $$('.theme-switch button').forEach((b) => b.addEventListener('click', () => {
+  /* preview bottom actions */
+  $('#gift-primary').addEventListener('click', () => {
     if (!previewCard) return;
-    const nt = Number(b.dataset.pvTheme);
-    if (Number(previewCard.theme) === nt) return;
-    previewCard.theme = nt;
-    if (!previewShared && cards.has(previewCard.id)) {
-      const stored = cards.get(previewCard.id); stored.theme = nt; persistCard(stored); renderVault();
-    }
-    renderPreview();
-    toast(THEMES[nt].label + ' 테마로 미리보기합니다.');
-  }));
-  $('#pv-edit').addEventListener('click', () => {
-    if (!previewCard) return;
-    if (previewShared) startNewFromCard(previewCard); else startEdit(previewCard.id);
+    if (previewShared) { startNew(previewCard.theme || landingTheme || 1); return; }
+    if (previewTemp) { commitPreviewToVault(); return; }
+    startEdit(previewCard.id);
   });
-  $('#pv-save-shared').addEventListener('click', saveSharedToVault);
-  $('#gift-make').addEventListener('click', () => startNew(previewCard ? previewCard.theme : 1));
-  $('#gift-share').addEventListener('click', () => { if (previewCard) openShareDialog(previewCard); });
+  const giftEdit = $('#gift-edit');
+  if (giftEdit) giftEdit.addEventListener('click', () => {
+    if (!previewCard) return;
+    if (previewTemp && draft) {
+      previewTemp = false;
+      switchView('form');
+      syncThemeGroup($('#theme-picker'), draft.theme || 1);
+      renderLivePreview();
+      return;
+    }
+    if (!previewShared) startEdit(previewCard.id);
+  });
+  $('#gift-share').addEventListener('click', () => { if (previewCard) quickCopyLink(previewCard); });
+  $('#gift-html').addEventListener('click', () => { if (previewCard) exportStandalone(previewCard); });
   $('#gift-vcard').addEventListener('click', () => { if (previewCard) saveVCard(previewCard); });
+  const giftSave = $('#gift-save');
+  if (giftSave) giftSave.addEventListener('click', commitPreviewToVault);
 
   window.addEventListener('message', (e) => {
     const d = e.data; if (!d || typeof d !== 'object') return;
     if (d.type === 'woncard-share' && previewCard) openShareDialog(previewCard);
   });
 
-  /* form header */
+  /* a shared link opened in the same tab only changes the hash -> reload the shared card view */
+  window.addEventListener('hashchange', async () => {
+    const sharedNow = await readSharedFromLocation();
+    if (!sharedNow) return;
+    previewCard = normalizeCard(sharedNow);
+    previewCard.id = sharedNow.id || null;
+    previewShared = true; previewTemp = false;
+    switchView('preview');
+    toast('공유받은 명함을 열었습니다.');
+  });
+
+  /* preview theme switch */
+  $$('.theme-switch button').forEach((b) => b.addEventListener('click', () => {
+    if (!previewCard) return;
+    const nt = Number(b.dataset.pvTheme);
+    if (Number(previewCard.theme) === nt) return;
+    previewCard.theme = nt;
+    if (previewTemp && draft) {
+      draft.theme = nt;
+      syncThemeGroup($('#theme-picker'), nt);
+    } else if (!previewShared && cards.has(previewCard.id)) {
+      const stored = cards.get(previewCard.id); stored.theme = nt; persistCard(stored); renderVault();
+    }
+    renderPreview();
+    toast(THEMES[nt].label + ' 테마로 미리보기합니다.');
+  }));
+
+  /* form header + save bar */
   $('#form-cancel-top').addEventListener('click', cancelForm);
   $('#form-cancel').addEventListener('click', cancelForm);
   $('#form-save').addEventListener('click', saveForm);
+  const previewBtn = $('#form-preview');
+  if (previewBtn) previewBtn.addEventListener('click', openPreviewFromForm);
 
-  /* autofill */
+  /* autofill (collapsible auxiliary tool) */
+  const afToggle = $('#autofill-toggle');
+  if (afToggle) afToggle.addEventListener('click', () => setAutofillOpen(afToggle.getAttribute('aria-expanded') !== 'true'));
   $('#auto-fill-btn').addEventListener('click', applyAutofill);
   $('#auto-clear-btn').addEventListener('click', () => { $('#auto-text').value = ''; $('#auto-text').focus(); });
-  $('#paper-photo-input').addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0]; if (!f) return;
-    if (paperPhotoUrl) { try { URL.revokeObjectURL(paperPhotoUrl); } catch (err) {} }
-    paperPhotoUrl = URL.createObjectURL(f);
-    $('#paper-preview-img').src = paperPhotoUrl;
-    $('#paper-preview').hidden = false;
-  });
-  $('#paper-remove').addEventListener('click', clearPaperPreview);
 
-  /* theme cards */
-  $$('.theme-card').forEach((btn) => btn.addEventListener('click', () => {
-    if (!draft) return;
+  /* theme cards in the form */
+  const picker = $('#theme-picker');
+  if (picker) picker.addEventListener('click', (e) => {
+    const btn = e.target.closest('.theme-card'); if (!btn || !draft) return;
     draft.theme = Number(btn.dataset.theme) || 1;
-    $$('.theme-card').forEach((b) => b.setAttribute('aria-checked', String(b === btn)));
-  }));
+    syncThemeGroup(picker, draft.theme);
+    renderLivePreview();
+  });
+
+  /* live preview follows the 5 core fields */
+  ['f-name', 'f-org', 'f-title1', 'f-title2', 'f-brandsub', 'f-phone', 'f-email'].forEach((id) => {
+    const el = $('#' + id); if (!el) return;
+    el.addEventListener('input', () => {
+      if (!draft) return;
+      if (id === 'f-name') draft.name = el.value.trim();
+      renderLivePreview();
+      if (id === 'f-name' && !draft.photo) renderPhotoPreview();
+    });
+  });
 
   /* profile photo */
   $('#profile-input').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0]; if (!f || !draft) return;
     try {
-      toast('사진을 400×533으로 다듬는 중…');
-      draft.photo = await processImageFile(f, { w: 400, h: 533, q: 0.82, biasY: 0.18 });
-      renderPhotoPreview();
+      toast('사진을 다듬는 중…');
+      draft.photo = await processImageFile(f, { w: 400, h: 533, q: 0.8, biasY: 0.18 });
+      renderPhotoPreview(); renderLivePreview();
       toast('프로필 사진을 저장했습니다.');
     } catch (err) { toast('사진을 불러오지 못했습니다. 다른 이미지로 시도해 주세요.'); }
     e.target.value = '';
   });
-  $('#photo-remove').addEventListener('click', () => { if (!draft) return; draft.photo = ''; renderPhotoPreview(); });
-
-  /* live initial for placeholder */
-  $('#f-name').addEventListener('input', () => { if (draft && !draft.photo) { draft.name = $('#f-name').value.trim(); renderPhotoPreview(); } });
+  $('#photo-remove').addEventListener('click', () => { if (!draft) return; draft.photo = ''; renderPhotoPreview(); renderLivePreview(); });
 
   /* step 4: service chips + list */
   $('#service-chips').addEventListener('click', (e) => {
@@ -1446,15 +2045,16 @@ function bindEvents() {
 }
 
 /* ───────────────────────── init ───────────────────────── */
-function init() {
+async function init() {
   loadCards();
   bindEvents();
   updateTabCount();
   renderVault();
-  const shared = readSharedFromLocation();
+  const shared = await readSharedFromLocation();
   if (shared) {
     previewCard = normalizeCard(shared);
-    previewShared = true;
+    previewCard.id = shared.id || null;
+    previewShared = true; previewTemp = false;
     currentView = '';
     switchView('preview');
     toast('공유받은 명함을 열었습니다.');
