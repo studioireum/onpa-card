@@ -245,6 +245,20 @@ textarea:focus,input:focus{border-color:var(--navy);outline:3px solid rgba(20,51
 .autofill-toggle[aria-expanded="true"] .af-chev{transform:rotate(180deg)}
 .autofill-body{padding:12px 14px 14px;border-top:1px solid var(--line)}
 .autofill-body .auto-text{margin-bottom:10px}
+.ocr-block{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.ocr-btn{width:100%;min-height:52px;padding:12px 14px;font-size:15.5px;font-weight:800;letter-spacing:-.01em;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:4px}
+.ocr-btn.busy{opacity:.86;cursor:progress}
+.ocr-status{margin:0;font-size:12.5px;line-height:1.55;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}
+.ocr-status:empty{display:none}
+.ocr-status.loading{color:var(--navy);font-weight:600}
+.ocr-status.ok{color:#157a49;font-weight:700}
+.ocr-status.err{color:var(--danger);font-weight:600}
+.ocr-hint{margin:0}
+.ocr-spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:ocrspin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes ocrspin{to{transform:rotate(360deg)}}
+.af-or{display:flex;align-items:center;gap:10px;margin:2px 0 10px;color:var(--muted);font-size:12px;font-weight:600}
+.af-or::before,.af-or::after{content:"";height:1px;flex:1;background:var(--line)}
+@media (prefers-reduced-motion: reduce){.ocr-spin{animation-duration:2.2s}}
 
 /* optional extra info (details) */
 .more{padding:0;overflow:hidden}

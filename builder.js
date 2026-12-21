@@ -1283,6 +1283,7 @@ function resetFormChrome() {
   const auto = $('#auto-text'); if (auto) auto.value = '';
   const more = $('#sec-more'); if (more) more.open = false;
   setAutofillOpen(false);
+  setOcrStatus('');
 }
 
 function startNew(theme) {
@@ -1812,6 +1813,142 @@ function applyAutofill() {
   }
 }
 
+/* ───────────────────────── 종이 명함 사진 OCR (Gemini vision via Cloudflare Worker) ───────────────────────── */
+const OCR_ENDPOINT = 'https://onpa-card-ocr.whr0216.workers.dev/ocr';
+const OCR_MAX_SIDE = 1200;
+const OCR_JPEG_QUALITY = 0.82;
+const OCR_TIMEOUT_MS = 28000;
+
+function setOcrStatus(msg, cls) {
+  const el = $('#ocr-status'); if (!el) return;
+  el.textContent = msg || '';
+  el.className = 'ocr-status' + (cls ? ' ' + cls : '');
+}
+
+function setOcrBusy(busy) {
+  const btn = $('#ocr-btn'), input = $('#ocr-input');
+  if (btn) {
+    if (busy) {
+      if (!btn.dataset.idleHtml) btn.dataset.idleHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.classList.add('busy');
+      btn.setAttribute('aria-busy', 'true');
+      btn.innerHTML = '<span class="ocr-spin" aria-hidden="true"></span>명함을 읽는 중…';
+    } else {
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      btn.removeAttribute('aria-busy');
+      if (btn.dataset.idleHtml) btn.innerHTML = btn.dataset.idleHtml;
+    }
+  }
+  if (input) input.disabled = !!busy;
+}
+
+function ocrErrorMessage(code) {
+  const c = String(code || '');
+  if (c === 'rate_limited') return '지금은 사진 인식 요청이 잠시 몰렸어요. 10초쯤 뒤에 다시 시도해 주세요.';
+  if (c === 'image_too_large') return '사진이 너무 큽니다. 조금 더 작은 사진으로 다시 올려 주세요.';
+  if (c === 'image_required') return '명함 사진 파일(JPG·PNG·WebP)을 선택해 주세요.';
+  if (c === 'image_unreadable') return '사진을 열지 못했습니다. 다른 사진으로 다시 시도해 주세요.';
+  if (c === 'network' || c === 'timeout' || c === 'origin_not_allowed' || c === 'upstream_unreachable') return '지금 환경에서는 사진 인식 서버에 연결할 수 없습니다. 아래 칸에 명함 글자를 붙여넣어 자동 채우기를 이용해 주세요.';
+  if (c === 'server_not_configured' || c === 'upstream_error' || c === 'upstream_failed') return '사진 인식 서버가 잠시 응답하지 않습니다. 잠시 후 다시 시도하거나 아래 칸에 직접 입력해 주세요.';
+  if (c === 'unreadable_result' || c === 'upstream_failed') return '명함 글자를 또렷하게 읽지 못했어요. 밝은 곳에서 정면으로 다시 찍어 보거나 아래에 글자를 붙여넣어 주세요.';
+  return '명함 사진에서 정보를 읽지 못했습니다. 다시 시도하거나 아래 5칸에 직접 입력해 주세요.';
+}
+
+/* Read the photo, shrink its long side to OCR_MAX_SIDE and return JPEG base64. */
+async function prepareOcrImage(file) {
+  if (!file || !/^image\//.test(file.type || '')) { const e = new Error('image_required'); e.code = 'image_required'; throw e; }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(url);
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) { const e = new Error('image_unreadable'); e.code = 'image_unreadable'; throw e; }
+    const scale = Math.min(1, OCR_MAX_SIDE / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, cw, ch);
+    const dataUrl = c.toDataURL('image/jpeg', OCR_JPEG_QUALITY);
+    return { base64: String(dataUrl.split(',')[1] || ''), mimeType: 'image/jpeg' };
+  } catch (err) {
+    if (err && err.code) throw err;
+    const e = new Error('image_unreadable'); e.code = 'image_unreadable'; throw e;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function applyOcrFields(p) {
+  if (!p || typeof p !== 'object') return 0;
+  ['#f-name', '#f-name-en', '#f-title1', '#f-title2', '#f-org', '#f-phone', '#f-email', '#f-website', '#f-kakao'].forEach((sel) => { const el = $(sel); if (el) el.value = ''; });
+  const core = [['#f-name', p.name], ['#f-org', p.org], ['#f-title1', p.title], ['#f-phone', p.phone], ['#f-email', p.email]];
+  const extra = [['#f-name-en', p.nameEn], ['#f-title2', p.title2], ['#f-intro', p.oneLiner], ['#f-website', p.website], ['#f-kakao', p.kakao]];
+  let n = 0, ex = 0;
+  core.forEach(([sel, v]) => { v = String(v || '').trim(); const el = $(sel); if (v && el) { el.value = v; n++; } });
+  extra.forEach(([sel, v]) => { v = String(v || '').trim(); const el = $(sel); if (v && el) { el.value = v; n++; ex++; } });
+  if (!n) return 0;
+  if (draft) draft.name = $('#f-name').value.trim();
+  readStaticIntoDraft();
+  renderPhotoPreview(); renderLivePreview();
+  if (ex > 0) { const more = $('#sec-more'); if (more) more.open = true; }
+  return n;
+}
+
+async function runOcrOnFile(file) {
+  if (!draft) return;
+  setOcrBusy(true);
+  setOcrStatus('사진에서 명함 글자를 읽는 중… 잠시만 기다려 주세요.', 'loading');
+  const t0 = Date.now();
+  try {
+    const img = await prepareOcrImage(file);
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), OCR_TIMEOUT_MS) : null;
+    let res;
+    try {
+      res = await fetch(OCR_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: img.base64, mimeType: img.mimeType }),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data || data.ok === false) {
+      const e = new Error((data && data.error) || ('http_' + res.status));
+      e.code = (data && data.error) || ('http_' + res.status);
+      throw e;
+    }
+    const n = applyOcrFields(data);
+    if (!n) {
+      setOcrStatus('명함에서 글자를 찾지 못했어요. 더 밝고 선명하게 다시 찍어 보거나 아래에 글자를 붙여넣어 주세요.', 'err');
+      toast('명함에서 글자를 찾지 못했습니다.');
+      return;
+    }
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    setOcrStatus(n + '개 항목을 채웠습니다 (' + secs + '초). 채워진 칸을 확인하고 틀린 내용은 고쳐 주세요.', 'ok');
+    toast(n + '개 항목을 입력칸에 채웠습니다. 내용을 확인하고 다듬어 주세요.');
+    const sec = $('#sec-basic'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    let code = 'unknown';
+    if (err) {
+      if (err.name === 'AbortError') code = 'timeout';
+      else if (err.code) code = err.code;
+      else if (typeof TypeError !== 'undefined' && err instanceof TypeError) code = 'network';
+      else code = String(err.message || 'unknown');
+    }
+    setOcrStatus(ocrErrorMessage(code), 'err');
+    toast(ocrErrorMessage(code));
+  } finally {
+    setOcrBusy(false);
+  }
+}
+
 function bindEvents() {
   /* tabs */
   $$('.tab').forEach((tab) => tab.addEventListener('click', () => {
@@ -1944,6 +2081,18 @@ function bindEvents() {
   if (afToggle) afToggle.addEventListener('click', () => setAutofillOpen(afToggle.getAttribute('aria-expanded') !== 'true'));
   $('#auto-fill-btn').addEventListener('click', applyAutofill);
   $('#auto-clear-btn').addEventListener('click', () => { $('#auto-text').value = ''; $('#auto-text').focus(); });
+
+  /* photo OCR: pick/take a business card photo -> Gemini vision via Cloudflare Worker */
+  const ocrBtn = $('#ocr-btn'), ocrInput = $('#ocr-input');
+  if (ocrBtn && ocrInput) {
+    ocrBtn.addEventListener('click', () => { if (!ocrBtn.disabled) ocrInput.click(); });
+    ocrInput.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      runOcrOnFile(f);
+    });
+  }
 
   /* theme cards in the form */
   const picker = $('#theme-picker');
