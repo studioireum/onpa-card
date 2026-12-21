@@ -1,0 +1,39 @@
+{
+  "name": "명함 생성기 · 1분 디지털 명함",
+  "short_name": "명함 생성기",
+  "description": "테마를 고르고 다섯 칸만 입력하면 1분 만에 완성되는 디지털 명함. 카카오톡·문자로 링크 공유, HTML 저장, 연락처 저장까지.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#18262f",
+  "theme_color": "#18262f",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

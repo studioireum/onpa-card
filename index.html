@@ -9,6 +9,14 @@
   <title>명함 생성기 · 1분 디지털 명함</title>
   <meta name="application-name" content="명함 생성기">
   <meta name="description" content="테마를 고르고 다섯 칸만 입력하면 1분 만에 완성되는 디지털 명함. 카카오톡·문자로 링크 공유, HTML 저장, 연락처 저장까지.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="명함 생성기">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="builder.css">
 </head>
 <body>
@@ -329,5 +337,14 @@ www.example.com"></textarea>
 <script src="inline-images.js"></script>
 <script src="inline-fonts.js"></script>
 <script src="builder.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function (err) {
+        console.warn('Service Worker registration failed:', err);
+      });
+    });
+  }
+</script>
 </body>
 </html>
