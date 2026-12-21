@@ -56,7 +56,7 @@ a{color:inherit}
 
 /* ── views ── */
 .view{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.view-in{max-width:1120px;margin:0 auto;padding:18px 16px calc(30px + env(safe-area-inset-bottom))}
+.view-in{max-width:1120px;margin:0 auto;padding:18px 16px 30px}
 .view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .view-head h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.3}
 .view-head p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.55}
@@ -297,7 +297,7 @@ textarea:focus,input:focus{border-color:var(--navy);outline:3px solid rgba(20,51
 
 .form-savebar{
   position:sticky;bottom:0;z-index:5;display:flex;gap:9px;justify-content:flex-end;align-items:center;
-  margin-top:4px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));
+  margin-top:4px;padding:12px 0;
   background:linear-gradient(180deg,rgba(242,239,233,0) 0%,rgba(242,239,233,.96) 26%,var(--bg) 60%);
 }
 .form-savebar .btn{min-height:50px;padding:10px 14px;font-size:14.5px;flex:0 1 auto}
@@ -331,7 +331,7 @@ textarea:focus,input:focus{border-color:var(--navy);outline:3px solid rgba(20,51
 
 .giftbar{
   flex:0 0 auto;display:flex;flex-direction:column;gap:7px;background:rgba(255,255,255,.97);
-  border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);padding:8px 12px;
   box-shadow:0 -6px 20px rgba(17,32,45,.08);
 }
 .gift-primary{
@@ -352,7 +352,7 @@ textarea:focus,input:focus{border-color:var(--navy);outline:3px solid rgba(20,51
 .gift-row > *:active{transform:scale(.98)}
 .giftbar.many .gift-row > *{font-size:11.5px;padding:0 2px;gap:3px}
 @media(min-width:900px){
-  .giftbar{flex-direction:row;align-items:center;gap:10px;padding:10px 22px calc(10px + env(safe-area-inset-bottom))}
+  .giftbar{flex-direction:row;align-items:center;gap:10px;padding:10px 22px}
   .gift-primary{width:auto;flex:0 0 auto;padding:0 26px}
   .gift-row{flex:1 1 auto;max-width:520px;margin-left:auto}
 }
@@ -378,13 +378,13 @@ dialog::backdrop{background:rgba(12,24,36,.62)}
 
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:var(--ink);color:#fff;border:1px solid #51616c;padding:11px 18px;border-radius:11px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:300;font-size:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-body[data-view="preview"] .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
-@media(min-width:900px){body[data-view="preview"] .toast{bottom:calc(86px + env(safe-area-inset-bottom))}}
+body[data-view="preview"] .toast{bottom:calc(186px + env(safe-area-inset-bottom))}
+@media(min-width:900px){body[data-view="preview"] .toast{bottom:calc(122px + env(safe-area-inset-bottom))}}
 
 @media(max-width:520px){
   .brandline small,.appbar-tip{display:none}
   #form-cancel-top{display:none}
-  .view-in{padding:14px 12px calc(26px + env(safe-area-inset-bottom))}
+  .view-in{padding:14px 12px 26px}
   .panel{padding:14px 13px;border-radius:16px}
   .panel-head h3{font-size:16px}
   .preview-head{padding:7px 10px}
@@ -392,6 +392,21 @@ body[data-view="preview"] .toast{bottom:calc(150px + env(safe-area-inset-bottom)
   .theme-switch button{padding:0 8px;font-size:12px}
   .gift-row > *{font-size:12.5px;padding:0 3px}
   .vcard-actions button{font-size:12px;padding:6px 2px}
+}
+
+/* ── app footer (developer · copyright) ── */
+.app-foot{
+  flex:0 0 auto;background:var(--bg);border-top:1px solid var(--line);
+  padding:9px 14px calc(9px + env(safe-area-inset-bottom));
+  color:var(--muted);font-size:10.5px;line-height:1.55;letter-spacing:.02em;
+}
+.app-foot-in{max-width:1220px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center}
+.app-foot span{display:block;white-space:nowrap}
+.app-foot-dev{font-weight:600;color:#4b5a64;letter-spacing:.025em}
+.app-foot-copy{color:var(--muted)}
+@media(min-width:760px){
+  .app-foot{padding:10px 16px calc(10px + env(safe-area-inset-bottom));font-size:11px}
+  .app-foot-in{flex-direction:row;justify-content:space-between;align-items:center;gap:16px;text-align:left}
 }
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

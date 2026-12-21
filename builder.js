@@ -344,6 +344,7 @@ function cardBodyHtml(card, mode) {
         '<div class="contact-bottom"><small>' + (brandSub ? esc(brandSub) + '<br>' : '') + esc(name) + '</small>' +
           '<button type="button" class="text-link" data-share>' + ic('share') + '링크로 공유</button></div>' +
         (promoFooter ? '<p class="promo-foot" style="margin:16px 0 0;text-align:center;font-size:11px;line-height:1.5;letter-spacing:.01em;opacity:.62"><a href="https://card.onpamedia.com/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;text-underline-offset:3px">나도 1분 디지털 명함 만들기</a></p>' : '') +
+        '<p class="card-credit" style="margin:' + (promoFooter ? '7px' : '16px') + ' 0 0;text-align:center;font-size:10.5px;line-height:1.55;letter-spacing:.04em;opacity:.62">© 2026 ONPA Media · Developed by Won Hye Ryoung</p>' +
       '</footer>' +
     '</main>' +
     '<nav class="' + stickyCls + '" aria-label="빠른 연락">' +
