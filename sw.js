@@ -4,7 +4,7 @@
  *   가로채지도, 캐시하지도 않고 그대로 통과시킨다.
  * - 오프라인 등 네트워크 실패 시에만 캐시된 사본으로 폴백한다.
  */
-const CACHE_NAME = 'onpa-card-static-v2';
+const CACHE_NAME = 'onpa-card-static-v3';
 const OFFLINE_FALLBACK = './index.html';
 
 self.addEventListener('install', (event) => {
